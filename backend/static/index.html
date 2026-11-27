@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tienda de Ropa — Sistema</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family: system-ui, sans-serif; }
+  body { background:#f0f2f5; color:#222; }
+  .login { max-width:380px; margin:12vh auto; background:#fff; padding:2rem; border-radius:12px; box-shadow:0 2px 12px rgba(0,0,0,.08); }
+  .login h1 { font-size:1.3rem; margin-bottom:1.5rem; }
+  input, select { width:100%; padding:.6rem .8rem; border:1px solid #ccc; border-radius:8px; margin-bottom:1rem; font-size:1rem; }
+  button { cursor:pointer; border:none; border-radius:8px; padding:.6rem 1.2rem; font-size:1rem; }
+  .btn-primary { background:#1a73e8; color:#fff; width:100%; }
+  .btn-danger { background:#d93025; color:#fff; }
+  .btn-ghost { background:#e8eaed; color:#333; }
+  .btn-success { background:#188038; color:#fff; }
+  .error { color:#d93025; margin-bottom:1rem; font-size:.9rem; }
+  #app { display:none; }
+  nav { background:#1a2a4a; color:#fff; padding:.8rem 1.5rem; display:flex; align-items:center; gap:1.5rem; }
+  nav .logo { font-weight:bold; font-size:1.1rem; }
+  nav button, nav .tab { background:transparent; color:#cdd5e5; padding:.4rem .9rem; border-radius:6px; }
+  nav .tab.active { background:rgba(255,255,255,.15); color:#fff; }
+  nav .spacer { flex:1; }
+  nav .user { font-size:.9rem; color:#cdd5e5; }
+  main { max-width:1100px; margin:1.5rem auto; padding:0 1rem; }
+  .card { background:#fff; border-radius:12px; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,.06); margin-bottom:1rem; }
+  .grid { display:grid; grid-template-columns:2fr 1fr; gap:1rem; }
+  @media(max-width:800px){ .grid{grid-template-columns:1fr;} }
+  h2 { font-size:1.15rem; margin-bottom:1rem; }
+  table { width:100%; border-collapse:collapse; font-size:.95rem; }
+  th, td { text-align:left; padding:.5rem .6rem; border-bottom:1px solid #eee; }
+  th { color:#555; font-weight:600; font-size:.85rem; }
+  .scan-box { display:flex; gap:.5rem; }
+  .scan-box input { margin-bottom:0; font-size:1.15rem; padding:.8rem; }
+  .cart-item { display:flex; justify-content:space-between; align-items:center; padding:.6rem 0; border-bottom:1px solid #eee; }
+  .cart-total { font-size:1.4rem; font-weight:bold; color:#188038; margin-top:1rem; text-align:right; }
+  .badge { display:inline-block; padding:.15rem .6rem; border-radius:12px; font-size:.8rem; background:#e8f0fe; color:#1a73e8; }
+  .muted { color:#777; font-size:.85rem; }
+  .stock-low { color:#d93025; font-weight:600; }
+  .toolbar { display:flex; gap:.5rem; margin-bottom:1rem; flex-wrap:wrap; }
+  .toolbar input, .toolbar select { width:auto; margin-bottom:0; }
+  .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; align-items:center; justify-content:center; }
+  .modal-bg.open { display:flex; }
+  .modal { background:#fff; border-radius:12px; padding:1.5rem; width:min(600px, 92vw); max-height:85vh; overflow:auto; }
+  .row { display:flex; gap:.7rem; flex-wrap:wrap; align-items:center; }
+  .prod-card { border:1px solid #e0e0e0; border-radius:10px; padding:1rem; background:#fff; }
+  .add-stock { width:70px; }
+  label { font-size:.85rem; color:#555; display:block; margin-bottom:.3rem; }
+</style>
+</head>
+<body>
+
+<!-- ─── LOGIN ─── -->
+<div class="login" id="login">
+  <h1>👕 Tienda de Ropa</h1>
+  <div class="error" id="login-error"></div>
+  <label>Email</label>
+  <input type="email" id="login-email" placeholder="admin@tienda.com">
+  <label>Contraseña</label>
+  <input type="password" id="login-pass" placeholder="••••••••">
+  <button class="btn-primary" onclick="hacerLogin()">Entrar</button>
+</div>
+
+<!-- ─── APP ─── -->
+<div id="app">
+  <nav>
+    <span class="logo">👕 Tienda</span>
+    <button class="tab active" data-tab="caja" onclick="cambiarTab('caja')">Caja</button>
+    <button class="tab" data-tab="inventario" onclick="cambiarTab('inventario')">Inventario</button>
+    <button class="tab" data-tab="ventas" onclick="cambiarTab('ventas')">Ventas</button>
+    <button class="tab" data-tab="usuarios" id="tab-usuarios" style="display:none" onclick="cambiarTab('usuarios')">Usuarios</button>
+    <span class="spacer"></span>
+    <span class="user" id="user-name"></span>
+    <button class="btn-ghost" onclick="hacerLogout()">Salir</button>
+  </nav>
+
+  <main>
+    <!-- CAJA -->
+    <section id="tab-caja">
+      <div class="grid">
+        <div class="card">
+          <h2>Caja</h2>
+          <div class="scan-box">
+            <input id="scan-input" placeholder="Escanear código de barras o buscar por nombre..." autofocus>
+          </div>
+          <div id="scan-results"></div>
+          <div id="cart"></div>
+          <div class="cart-total" id="cart-total">$ 0</div>
+          <button class="btn-success" style="width:100%;margin-top:1rem" onclick="finalizarVenta()">💵 Cobrar venta</button>
+        </div>
+        <div class="card">
+          <h2>Acceso rápido</h2>
+          <div id="quick-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INVENTARIO -->
+    <section id="tab-inventario" style="display:none">
+      <div class="card">
+        <h2>Inventario</h2>
+        <div class="toolbar">
+          <input id="inv-buscar" placeholder="Buscar producto..." oninput="cargarInventario()">
+          <select id="inv-categoria" onchange="cargarInventario()">
+            <option value="">Todas las categorías</option>
+            <option value="jean_importado">Jean importado</option>
+            <option value="jean_nacional">Jean nacional</option>
+            <option value="gorra">Gorra</option>
+            <option value="zapato">Zapato</option>
+            <option value="polo">Polo</option>
+          </select>
+          <button class="btn-primary" id="btn-nuevo-producto" onclick="abrirNuevoProducto()">+ Nuevo producto</button>
+        </div>
+        <table>
+          <thead><tr><th>Código</th><th>Nombre</th><th>Categoría</th><th>Precio</th><th>Stock total</th><th></th></tr></thead>
+          <tbody id="inv-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- VENTAS -->
+    <section id="tab-ventas" style="display:none">
+      <div class="card">
+        <h2>Ventas recientes</h2>
+        <table>
+          <thead><tr><th>#</th><th>Fecha</th><th>Vendedor</th><th>Items</th><th>Total</th><th></th></tr></thead>
+          <tbody id="ventas-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- USUARIOS -->
+    <section id="tab-usuarios" style="display:none">
+      <div class="card">
+        <h2>Usuarios</h2>
+        <div class="row" style="margin-bottom:1rem">
+          <input id="nuevo-nombre" placeholder="Nombre" style="width:180px">
+          <input id="nuevo-email" placeholder="Email" style="width:200px">
+          <input id="nuevo-pass" type="password" placeholder="Contraseña" style="width:150px">
+          <select id="nuevo-rol" style="width:150px">
+            <option value="vendedor">Vendedor</option>
+            <option value="admin">Administrador</option>
+          </select>
+          <button class="btn-primary" onclick="crearUsuario()">Crear usuario</button>
+        </div>
+        <table>
+          <thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="usuarios-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Modal producto / venta detalle -->
+<div class="modal-bg" id="modal-bg" onclick="if(event.target===this)cerrarModal()">
+  <div class="modal" id="modal-content"></div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
