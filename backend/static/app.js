@@ -983,9 +983,9 @@ function descargarEtiquetasProducto(productoId){
     </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="cerrarModal()">Cancelar</button>
-      <a href="${url}" target="_blank" class="btn-primary" style="text-decoration:none;border-radius:var(--r);padding:.5rem 1rem;font-size:.86rem;font-weight:600;display:inline-flex;align-items:center;gap:.4rem" onclick="setTimeout(cerrarModal,500)">
+      <button class="btn-primary" id="btn-dl-prod" onclick="fetchPDF(`/etiquetas/producto/${productoId}`,`etiquetas_${productoId}.pdf`)">
         <i class="fa-solid fa-file-pdf"></i> Descargar PDF
-      </a>
+      </button>
     </div>
   `);
 }
@@ -1013,9 +1013,29 @@ function abrirModalEtiqueta(productoId, varianteId, talla, codigoCorto){
   `);
 }
 
-function descargarEtiquetaVariante(varianteId){
+function descargarEtiquetaVariante(varianteId,talla){
   const cant=parseInt(document.getElementById("cant-etiquetas")?.value||1);
-  const url=`/etiquetas/variante/${varianteId}?cantidad=${cant}`;
-  window.open(url,"_blank");
-  setTimeout(cerrarModal,400);
+  fetchPDF(`/etiquetas/variante/${varianteId}?cantidad=${cant}`,`etiqueta_talla_${talla||varianteId}.pdf`);
+}
+
+async function fetchPDF(url, filename){
+  const btn=document.querySelector(".modal-footer .btn-primary");
+  if(btn){btn.disabled=true;btn.innerHTML='<span class="spinner" style="border-top-color:#fff;width:14px;height:14px;border-width:2px"></span> Generando...';}
+  try{
+    const r=await fetch(url,{credentials:"include"});
+    if(!r.ok){
+      const err=await r.json().catch(()=>({detail:r.statusText}));
+      toast("Error al generar PDF: "+(err.detail||r.statusText),"error");
+      return;
+    }
+    const blob=await r.blob();
+    const objUrl=URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    a.href=objUrl; a.download=filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(objUrl),5000);
+    cerrarModal();
+    toast("PDF generado — revisa tus descargas","success");
+  }catch(e){toast("Error: "+e.message,"error");}
+  finally{if(btn){btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-file-pdf"></i> Descargar PDF';}}
 }
