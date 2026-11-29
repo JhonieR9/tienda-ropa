@@ -10,11 +10,24 @@ from .routers import auth, productos, ventas
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # crear tablas al arrancar (safe en PostgreSQL: IF NOT EXISTS)
     try:
         Base.metadata.create_all(bind=engine)
     except Exception as e:
         print(f"WARNING: no se pudo crear tablas: {e}")
+
+    # migración segura: agregar columnas nuevas si no existen
+    from sqlalchemy import text
+    migraciones = [
+        "ALTER TABLE variantes ADD COLUMN IF NOT EXISTS codigo_corto VARCHAR(4)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS ix_variantes_codigo_corto ON variantes(codigo_corto)",
+    ]
+    with engine.connect() as conn:
+        for sql in migraciones:
+            try:
+                conn.execute(text(sql))
+                conn.commit()
+            except Exception as e:
+                print(f"Migración omitida ({sql[:40]}...): {e}")
     yield
 
 

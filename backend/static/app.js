@@ -270,17 +270,38 @@ function renderCarrito() {
 
 async function finalizarVenta() {
   if (!carrito.length) { toast("El carrito está vacío", "error"); return; }
-  const total = carrito.reduce((s,c) => s + c.producto.precio * c.cantidad, 0);
+
+  const itemsHtml = carrito.map((c, i) => `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:.5rem 0;border-bottom:1px solid var(--border)">
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:600;font-size:.88rem">${c.producto.nombre}</div>
+        <div style="font-size:.78rem;color:var(--text-3)">Talla ${c.variante.talla} × ${c.cantidad}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:.5rem">
+        <input type="number" id="precio-item-${i}" value="${c.producto.precio}"
+          min="0" step="1000" style="width:110px;text-align:right;font-weight:700"
+          oninput="recalcularTotal()">
+      </div>
+    </div>`).join("");
+
+  const subtotal = carrito.reduce((s,c) => s + c.producto.precio * c.cantidad, 0);
+
   abrirModal(`
     <div class="modal-header">
       <h2><i class="fa-solid fa-money-bill-wave" style="color:var(--success)"></i> Confirmar cobro</h2>
       <button class="btn-icon" onclick="cerrarModal()"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-body">
-      <p style="color:var(--text-2);margin-bottom:1rem">${carrito.length} producto(s) — ${carrito.reduce((s,c)=>s+c.cantidad,0)} unidades</p>
-      <div style="background:var(--bg);border-radius:var(--radius);padding:1rem;text-align:center">
-        <div style="font-size:.85rem;color:var(--text-2)">Total a cobrar</div>
-        <div style="font-size:2.2rem;font-weight:800;color:var(--success)">${fmt(total)}</div>
+      <p style="font-size:.82rem;color:var(--text-3);margin-bottom:.75rem">Puedes ajustar el precio de cada ítem antes de cobrar.</p>
+      ${itemsHtml}
+      <div style="margin-top:1rem;background:var(--bg);border-radius:var(--radius);padding:1rem">
+        <div style="display:flex;justify-content:space-between;font-size:.85rem;color:var(--text-2);margin-bottom:.4rem">
+          <span>Subtotal original</span><span>${fmt(subtotal)}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;border-top:2px solid var(--border);padding-top:.75rem;margin-top:.5rem">
+          <span style="font-weight:700;font-size:1rem">Total a cobrar</span>
+          <span id="modal-total" style="font-size:1.5rem;font-weight:800;color:var(--success)">${fmt(subtotal)}</span>
+        </div>
       </div>
     </div>
     <div class="modal-footer">
@@ -290,12 +311,28 @@ async function finalizarVenta() {
   `);
 }
 
+function recalcularTotal() {
+  let total = 0;
+  carrito.forEach((c, i) => {
+    const input = document.getElementById(`precio-item-${i}`);
+    const precio = parseFloat(input?.value || c.producto.precio);
+    total += precio * c.cantidad;
+  });
+  const el = document.getElementById("modal-total");
+  if (el) el.textContent = fmt(total);
+}
+
 async function confirmarVenta() {
+  // leer precios ajustados del modal
+  const itemsConPrecio = carrito.map((c, i) => {
+    const input = document.getElementById(`precio-item-${i}`);
+    const precioAjustado = input ? parseFloat(input.value) : c.producto.precio;
+    return { variante_id: c.variante.id, cantidad: c.cantidad, precio_unitario: precioAjustado };
+  });
+
   cerrarModal();
   try {
-    const resp = await api("POST", "/ventas/", {
-      items: carrito.map(c => ({ variante_id: c.variante.id, cantidad: c.cantidad }))
-    });
+    const resp = await api("POST", "/ventas/", { items: itemsConPrecio });
     if (!resp) return;
     carrito = [];
     renderCarrito();

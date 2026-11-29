@@ -16,6 +16,7 @@ router = APIRouter(prefix="/ventas", tags=["ventas"])
 class ItemVentaCreate(BaseModel):
     variante_id: int
     cantidad: int = 1
+    precio_unitario: Optional[float] = None  # si None, usa el precio del producto
 
 class VentaCreate(BaseModel):
     items: List[ItemVentaCreate]
@@ -62,7 +63,9 @@ def crear_venta(data: VentaCreate, db: Session = Depends(get_db), usuario: Usuar
                 status_code=400,
                 detail=f"Stock insuficiente para {variante.producto.nombre} talla {variante.talla}. Hay {variante.stock} unidades."
             )
-        precio = variante.producto.precio
+        precio = item.precio_unitario if item.precio_unitario is not None else variante.producto.precio
+        if precio < 0:
+            raise HTTPException(status_code=400, detail="El precio no puede ser negativo")
         total += precio * item.cantidad
         items_procesados.append((variante, item.cantidad, precio))
 
