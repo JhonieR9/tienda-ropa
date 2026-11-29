@@ -730,33 +730,37 @@ async function actualizarStock(pid,vid){
 async function editarPrecio(id,nombre,precioActual){
   abrirModal(`
     <div class="modal-header">
-      <h2><i class="fa-solid fa-pen" style="color:var(--primary)"></i> Editar precio</h2>
+      <h2><i class="fa-solid fa-pen" style="color:var(--primary)"></i> Editar producto</h2>
       <button class="btn-icon" onclick="cerrarModal()"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-body">
-      <p class="c-2 fw-6" style="margin-bottom:1rem">${nombre}</p>
       <div class="form-field">
-        <label>Precio actual</label>
-        <input type="text" value="${fmt(precioActual)}" disabled style="background:var(--surface-2);color:var(--text-3)">
+        <label>Nombre del producto</label>
+        <input type="text" id="edit-nombre" value="${nombre}">
       </div>
       <div class="form-field">
-        <label>Nuevo precio (COP)</label>
-        <input type="number" id="nuevo-precio-val" placeholder="Ej: 115000" value="${precioActual}" autofocus>
+        <label>Precio (COP)</label>
+        <input type="number" id="nuevo-precio-val" value="${precioActual}" autofocus>
+      </div>
+      <div style="background:var(--surface-2);border-radius:var(--r);padding:.75rem;border:1px solid var(--border)">
+        <p class="t-xs c-3"><i class="fa-solid fa-circle-info"></i> El cambio de precio aplica a ventas futuras. Las anteriores conservan el precio original.</p>
       </div>
     </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="cerrarModal()">Cancelar</button>
-      <button class="btn-primary" onclick="guardarPrecio(${id})"><i class="fa-solid fa-check"></i> Guardar</button>
+      <button class="btn-primary" onclick="guardarEdicionProducto(${id})"><i class="fa-solid fa-check"></i> Guardar</button>
     </div>
   `);
 }
 
-async function guardarPrecio(id){
+async function guardarEdicionProducto(id){
+  const nombre=document.getElementById("edit-nombre").value.trim();
   const precio=parseFloat(document.getElementById("nuevo-precio-val").value);
+  if(!nombre){toast("El nombre no puede estar vacío","error");return;}
   if(isNaN(precio)||precio<=0){toast("Precio inválido","error");return;}
   try{
-    await api("PATCH",`/productos/${id}`,{precio});
-    toast("Precio actualizado a "+fmt(precio),"success");
+    await api("PATCH",`/productos/${id}`,{nombre,precio});
+    toast("Producto actualizado","success");
     cargarInventario();cerrarModal();
   }catch(e){toast(e.message,"error");}
 }
