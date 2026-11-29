@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 import os
 
 from .database import Base, engine
-from .routers import auth, productos, ventas
+from .routers import auth, productos, ventas, etiquetas
 
 
 @asynccontextmanager
@@ -36,6 +36,7 @@ app = FastAPI(title="Sistema Tienda de Ropa", version="1.0.0", lifespan=lifespan
 app.include_router(auth.router)
 app.include_router(productos.router)
 app.include_router(ventas.router)
+app.include_router(etiquetas.router)
 
 static_dir = os.path.join(os.path.dirname(__file__), "..", "static")
 app.mount("/static", StaticFiles(directory=os.path.abspath(static_dir)), name="static")

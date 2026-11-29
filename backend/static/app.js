@@ -507,7 +507,9 @@ function renderInvTable(ps){
       <td>
         <div style="display:flex;gap:.25rem">
           <button class="btn-icon" title="Ver detalle" aria-label="Ver detalle" onclick="verProducto(${p.id})"><i class="fa-solid fa-eye"></i></button>
-          ${usuarioActual?.rol==='admin'?`<button class="btn-icon" title="Editar precio" aria-label="Editar precio" onclick="editarPrecio(${p.id},'${p.nombre.replace(/'/g,"\\'")}',${p.precio})"><i class="fa-solid fa-pen"></i></button>`:''}
+          ${usuarioActual?.rol==='admin'?`
+          <button class="btn-icon" title="Editar precio" aria-label="Editar precio" onclick="editarPrecio(${p.id},'${p.nombre.replace(/'/g,"\\'")}',${p.precio})"><i class="fa-solid fa-pen"></i></button>
+          <button class="btn-icon" title="Generar etiquetas QR" aria-label="Etiquetas" onclick="descargarEtiquetasProducto(${p.id})"><i class="fa-solid fa-qrcode"></i></button>`:''}
         </div>
       </td>
     </tr>`;
@@ -955,4 +957,65 @@ function abrirModal(html){
 }
 function cerrarModal(){
   document.getElementById("modal-bg").classList.remove("open");
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ETIQUETAS QR
+═══════════════════════════════════════════════════════════════ */
+function descargarEtiquetasProducto(productoId){
+  const url=`/etiquetas/producto/${productoId}`;
+  abrirModal(`
+    <div class="modal-header">
+      <h2><i class="fa-solid fa-qrcode" style="color:var(--primary)"></i> Generar etiquetas</h2>
+      <button class="btn-icon" onclick="cerrarModal()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <p class="c-2" style="margin-bottom:1.25rem">Se generará un PDF con una etiqueta por cada talla que tenga código corto asignado.</p>
+      <div style="background:var(--surface-2);border-radius:var(--r);padding:1rem;border:1px solid var(--border);margin-bottom:1rem">
+        <div class="fw-6 t-sm" style="margin-bottom:.5rem"><i class="fa-solid fa-lightbulb" style="color:var(--warning)"></i> Cómo usar</div>
+        <ol style="padding-left:1.2rem;line-height:1.9;font-size:.84rem;color:var(--text-2)">
+          <li>Descarga e imprime el PDF</li>
+          <li>Corta cada etiqueta y pégala en la prenda</li>
+          <li>En la caja, abre la cámara del celular y escanea el QR</li>
+          <li>El código aparece en el buscador y agrega el producto</li>
+        </ol>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="cerrarModal()">Cancelar</button>
+      <a href="${url}" target="_blank" class="btn-primary" style="text-decoration:none;border-radius:var(--r);padding:.5rem 1rem;font-size:.86rem;font-weight:600;display:inline-flex;align-items:center;gap:.4rem" onclick="setTimeout(cerrarModal,500)">
+        <i class="fa-solid fa-file-pdf"></i> Descargar PDF
+      </a>
+    </div>
+  `);
+}
+
+function abrirModalEtiqueta(productoId, varianteId, talla, codigoCorto){
+  abrirModal(`
+    <div class="modal-header">
+      <h2><i class="fa-solid fa-qrcode" style="color:var(--primary)"></i> Etiqueta — Talla ${talla}</h2>
+      <button class="btn-icon" onclick="cerrarModal()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div style="background:var(--surface-2);border-radius:var(--r);padding:1rem;text-align:center;border:1px solid var(--border);margin-bottom:1rem">
+        <div class="t-xs c-3" style="margin-bottom:.35rem">Código corto</div>
+        <div style="font-size:2.5rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.1em">${codigoCorto}</div>
+      </div>
+      <label style="margin-bottom:.5rem">¿Cuántas copias necesitas?</label>
+      <input type="number" id="cant-etiquetas" value="1" min="1" max="50" style="max-width:120px">
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="cerrarModal()">Cancelar</button>
+      <button class="btn-primary" onclick="descargarEtiquetaVariante(${varianteId})">
+        <i class="fa-solid fa-file-pdf"></i> Descargar PDF
+      </button>
+    </div>
+  `);
+}
+
+function descargarEtiquetaVariante(varianteId){
+  const cant=parseInt(document.getElementById("cant-etiquetas")?.value||1);
+  const url=`/etiquetas/variante/${varianteId}?cantidad=${cant}`;
+  window.open(url,"_blank");
+  setTimeout(cerrarModal,400);
 }
