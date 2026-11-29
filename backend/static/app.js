@@ -63,24 +63,27 @@ async function api(method, path, body) {
    AUTH
 ═══════════════════════════════════════════════════════════════ */
 async function hacerLogin() {
-  const errEl=document.getElementById("login-error");
-  errEl.style.display="none";
-  const email=document.getElementById("login-email").value;
-  const pass =document.getElementById("login-pass").value;
-  const btn  =document.querySelector("#login button");
-  btn.innerHTML='<span class="spinner" style="border-top-color:#fff"></span> Ingresando…';
-  btn.disabled=true;
+  const errEl = document.getElementById("login-error");
+  errEl.style.display = "none";
+  const email = document.getElementById("login-email").value.trim();
+  const pass  = document.getElementById("login-pass").value;
+  if(!email || !pass) {
+    errEl.textContent = "Ingresa tu email y contraseña";
+    errEl.style.display = "block";
+    return;
+  }
+  const btn = document.querySelector(".login-box button");
+  if(btn){ btn.innerHTML='<span class="spinner" style="border-top-color:#fff;width:14px;height:14px;border-width:2px;display:inline-block"></span> Ingresando…'; btn.disabled=true; }
   try {
-    const r=await api("POST","/auth/login",{email,password:pass});
-    if(!r)return;
-    usuarioActual=r.usuario;
+    const r = await api("POST", "/auth/login", {email, password:pass});
+    if(!r) return;
+    usuarioActual = r.usuario;
     mostrarApp();
-  } catch(e){
-    errEl.textContent=e.message;
-    errEl.style.display="block";
+  } catch(e) {
+    errEl.textContent = e.message;
+    errEl.style.display = "block";
   } finally {
-    btn.innerHTML='<i class="fa-solid fa-right-to-bracket"></i> Ingresar';
-    btn.disabled=false;
+    if(btn){ btn.innerHTML='<i class="fa-solid fa-right-to-bracket"></i> Ingresar'; btn.disabled=false; }
   }
 }
 
@@ -96,18 +99,20 @@ function mostrarLogin() {
 }
 
 function mostrarApp() {
-  document.getElementById("login").style.display="none";
-  document.getElementById("app").style.display="flex";
-  document.getElementById("user-name").textContent=usuarioActual.nombre;
-  const av=document.getElementById("user-avatar");
-  av.textContent=avatarLetter(usuarioActual.nombre);
-  av.style.background=avatarColor(usuarioActual.nombre);
-  const admin=usuarioActual.rol==="admin";
-  ["tab-usuarios","tab-usuarios-m"].forEach(id=>{
-    const el=document.getElementById(id);
-    if(el)el.style.display=admin?"inline-flex":"none";
-  });
-  document.getElementById("btn-nuevo-producto").style.display=admin?"inline-flex":"none";
+  document.getElementById("login").style.display = "none";
+  document.getElementById("app").style.display   = "flex";
+  try {
+    document.getElementById("user-name").textContent = usuarioActual.nombre;
+    const av = document.getElementById("user-avatar");
+    if(av){ av.textContent = avatarLetter(usuarioActual.nombre); av.style.background = avatarColor(usuarioActual.nombre); }
+    const admin = usuarioActual.rol === "admin";
+    ["tab-usuarios","tab-usuarios-m"].forEach(id => {
+      const el = document.getElementById(id);
+      if(el) el.style.display = admin ? "inline-flex" : "none";
+    });
+    const btnProd = document.getElementById("btn-nuevo-producto");
+    if(btnProd) btnProd.style.display = admin ? "inline-flex" : "none";
+  } catch(e) { console.warn("mostrarApp UI error:", e); }
   cambiarTab("caja");
   cargarQuickList();
 }
