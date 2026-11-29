@@ -1,306 +1,325 @@
-// ─── Estado global ───────────────────────────────────────────────────────────
+/* ═══════════════════════════════════════════════════════════════
+   ESTADO GLOBAL
+═══════════════════════════════════════════════════════════════ */
 let usuarioActual = null;
-let carrito = [];
-let scanTimeout = null;
+let carrito       = [];
+let scanTimeout   = null;
+let metodoPago    = "efectivo";
 
 const CATEGORIAS = {
-  jean_importado: "Jean Importado",
-  jean_nacional:  "Jean Nacional",
-  gorra:          "Gorra",
-  zapato:         "Zapato",
-  polo:           "Polo",
+  jean_importado:"Jean Importado",
+  jean_nacional:"Jean Nacional",
+  gorra:"Gorra",
+  zapato:"Zapato",
+  polo:"Polo",
+};
+const CAT_CSS = {
+  jean_importado:"cat-ji",
+  jean_nacional:"cat-jn",
+  gorra:"cat-go",
+  zapato:"cat-za",
+  polo:"cat-po",
 };
 
-const CAT_COLORS = {
-  jean_importado: "badge-blue",
-  jean_nacional:  "badge-gray",
-  gorra:          "badge-yellow",
-  zapato:         "badge-green",
-  polo:           "badge-blue",
+/* ═══════════════════════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════════════════════ */
+const fmt = n => "$ " + Number(n).toLocaleString("es-CO");
+const fmtDate = iso => new Date(iso).toLocaleString("es-CO",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+const avatarLetter = n => (n||"U").charAt(0).toUpperCase();
+const avatarColor  = n => {
+  const c=["#2563eb","#7c3aed","#db2777","#059669","#d97706","#0891b2"];
+  let s=0; for(const ch of(n||""))s+=ch.charCodeAt(0); return c[s%c.length];
 };
+const today = () => new Date().toISOString().slice(0,10);
+const daysAgo = d => { const dt=new Date(); dt.setDate(dt.getDate()-d); return dt.toISOString().slice(0,10); };
+const monthStart = () => new Date(new Date().getFullYear(),new Date().getMonth(),1).toISOString().slice(0,10);
 
-function fmt(n) {
-  return "$ " + Number(n).toLocaleString("es-CO");
-}
-
-function fmtDate(iso) {
-  return new Date(iso).toLocaleString("es-CO", {
-    day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit"
-  });
-}
-
-function avatarLetter(nombre) {
-  return (nombre || "U").charAt(0).toUpperCase();
-}
-
-function avatarColor(nombre) {
-  const colors = ["#2563eb","#7c3aed","#db2777","#059669","#d97706","#0891b2"];
-  let sum = 0;
-  for (let c of (nombre||"")) sum += c.charCodeAt(0);
-  return colors[sum % colors.length];
-}
-
-// ─── Toast ────────────────────────────────────────────────────────────────────
-function toast(msg, type = "success") {
-  const icons = { success:"fa-circle-check", error:"fa-circle-xmark", info:"fa-circle-info" };
-  const el = document.createElement("div");
-  el.className = `toast toast-${type}`;
-  el.innerHTML = `<i class="fa-solid ${icons[type]||icons.info}"></i> ${msg}`;
+/* ═══════════════════════════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════════════════════════ */
+function toast(msg, type="success") {
+  const icons={success:"fa-circle-check",error:"fa-circle-xmark",info:"fa-circle-info"};
+  const el=document.createElement("div");
+  el.className=`toast toast-${type}`;
+  el.innerHTML=`<i class="fa-solid ${icons[type]||icons.info}"></i><span>${msg}</span>`;
   document.getElementById("toast-container").appendChild(el);
-  setTimeout(() => el.remove(), 3200);
+  setTimeout(()=>el.remove(),3400);
 }
 
-// ─── API helper ──────────────────────────────────────────────────────────────
+/* ═══════════════════════════════════════════════════════════════
+   API
+═══════════════════════════════════════════════════════════════ */
 async function api(method, path, body) {
-  const opts = { method, credentials: "include", headers: {} };
-  if (body) {
-    opts.headers["Content-Type"] = "application/json";
-    opts.body = JSON.stringify(body);
-  }
-  const r = await fetch(path, opts);
-  if (r.status === 401) { mostrarLogin(); return null; }
-  if (!r.ok) {
-    const err = await r.json().catch(() => ({ detail: r.statusText }));
-    throw new Error(err.detail || "Error en el servidor");
-  }
+  const opts={method,credentials:"include",headers:{}};
+  if(body){opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(body);}
+  const r=await fetch(path,opts);
+  if(r.status===401){mostrarLogin();return null;}
+  if(!r.ok){const e=await r.json().catch(()=>({detail:r.statusText}));throw new Error(e.detail||"Error en servidor");}
   return r.json();
 }
 
-// ─── Auth ────────────────────────────────────────────────────────────────────
+/* ═══════════════════════════════════════════════════════════════
+   AUTH
+═══════════════════════════════════════════════════════════════ */
 async function hacerLogin() {
-  const errEl = document.getElementById("login-error");
-  errEl.style.display = "none";
-  const email = document.getElementById("login-email").value;
-  const pass  = document.getElementById("login-pass").value;
-  const btn   = document.querySelector("#login button");
-  btn.innerHTML = '<span class="spinner" style="border-top-color:#fff"></span> Ingresando...';
-  btn.disabled = true;
+  const errEl=document.getElementById("login-error");
+  errEl.style.display="none";
+  const email=document.getElementById("login-email").value;
+  const pass =document.getElementById("login-pass").value;
+  const btn  =document.querySelector("#login button");
+  btn.innerHTML='<span class="spinner" style="border-top-color:#fff"></span> Ingresando…';
+  btn.disabled=true;
   try {
-    const resp = await api("POST", "/auth/login", { email, password: pass });
-    if (!resp) return;
-    usuarioActual = resp.usuario;
+    const r=await api("POST","/auth/login",{email,password:pass});
+    if(!r)return;
+    usuarioActual=r.usuario;
     mostrarApp();
-  } catch(e) {
-    errEl.textContent = e.message;
-    errEl.style.display = "block";
+  } catch(e){
+    errEl.textContent=e.message;
+    errEl.style.display="block";
   } finally {
-    btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Ingresar';
-    btn.disabled = false;
+    btn.innerHTML='<i class="fa-solid fa-right-to-bracket"></i> Ingresar';
+    btn.disabled=false;
   }
 }
 
 async function hacerLogout() {
-  await api("POST", "/auth/logout");
-  usuarioActual = null;
+  await api("POST","/auth/logout");
+  usuarioActual=null;
   mostrarLogin();
 }
 
 function mostrarLogin() {
-  document.getElementById("login").style.display = "flex";
-  document.getElementById("app").style.display   = "none";
+  document.getElementById("login").style.display="flex";
+  document.getElementById("app").style.display="none";
 }
 
 function mostrarApp() {
-  document.getElementById("login").style.display = "none";
-  document.getElementById("app").style.display   = "flex";
-
-  document.getElementById("user-name").textContent   = usuarioActual.nombre;
-  document.getElementById("user-avatar").textContent = avatarLetter(usuarioActual.nombre);
-  document.getElementById("user-avatar").style.background = avatarColor(usuarioActual.nombre);
-
-  const esAdmin = usuarioActual.rol === "admin";
-  document.getElementById("tab-usuarios").style.display      = esAdmin ? "inline-flex" : "none";
-  document.getElementById("btn-nuevo-producto").style.display = esAdmin ? "inline-flex" : "none";
-
+  document.getElementById("login").style.display="none";
+  document.getElementById("app").style.display="flex";
+  document.getElementById("user-name").textContent=usuarioActual.nombre;
+  const av=document.getElementById("user-avatar");
+  av.textContent=avatarLetter(usuarioActual.nombre);
+  av.style.background=avatarColor(usuarioActual.nombre);
+  const admin=usuarioActual.rol==="admin";
+  ["tab-usuarios","tab-usuarios-m"].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el)el.style.display=admin?"inline-flex":"none";
+  });
+  document.getElementById("btn-nuevo-producto").style.display=admin?"inline-flex":"none";
   cambiarTab("caja");
   cargarQuickList();
 }
 
-// ─── Tabs ────────────────────────────────────────────────────────────────────
+/* ═══════════════════════════════════════════════════════════════
+   NAV
+═══════════════════════════════════════════════════════════════ */
 function cambiarTab(tab) {
-  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
-  document.querySelectorAll(".app-main > section").forEach(s => s.style.display = "none");
-  document.getElementById("tab-" + tab).style.display = "";
-  if (tab === "inventario") cargarInventario();
-  if (tab === "ventas")     { cargarVentas(); cargarResumenVentas(); }
-  if (tab === "usuarios")   cargarUsuarios();
-  if (tab === "caja")       setTimeout(() => document.getElementById("scan-input").focus(), 50);
+  document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
+  document.querySelectorAll(".app-main > section").forEach(s=>s.style.display="none");
+  const sec=document.getElementById("tab-"+tab);
+  if(sec)sec.style.display="";
+  if(tab==="inventario")cargarInventario();
+  if(tab==="ventas"){cargarVentas();cargarResumenVentas();}
+  if(tab==="usuarios")cargarUsuarios();
+  if(tab==="caja")setTimeout(()=>document.getElementById("scan-input").focus(),60);
 }
 
-// ─── DOMContentLoaded ────────────────────────────────────────────────────────
-document.addEventListener("DOMContentLoaded", () => {
-  api("GET", "/auth/me").then(u => {
-    if (u) { usuarioActual = u; mostrarApp(); }
-  }).catch(() => {});
+function toggleMenu() {
+  document.getElementById("mobile-menu").classList.toggle("open");
+}
+function cerrarMenu() {
+  document.getElementById("mobile-menu").classList.remove("open");
+}
+function toggleTheme() {
+  const html=document.documentElement;
+  const next=html.dataset.theme==="dark"?"light":"dark";
+  html.dataset.theme=next;
+  localStorage.setItem("theme",next);
+}
 
-  document.getElementById("scan-input").addEventListener("input", e => {
+/* ═══════════════════════════════════════════════════════════════
+   DOM READY
+═══════════════════════════════════════════════════════════════ */
+document.addEventListener("DOMContentLoaded",()=>{
+  // tema guardado
+  const t=localStorage.getItem("theme");
+  if(t)document.documentElement.dataset.theme=t;
+
+  // sesión activa
+  api("GET","/auth/me").then(u=>{if(u){usuarioActual=u;mostrarApp();}}).catch(()=>{});
+
+  // búsqueda POS con debounce
+  document.getElementById("scan-input").addEventListener("input",e=>{
     clearTimeout(scanTimeout);
-    const val = e.target.value.trim();
-    const resultsEl = document.getElementById("scan-results");
-    if (!val) { resultsEl.style.display = "none"; resultsEl.innerHTML = ""; return; }
-    scanTimeout = setTimeout(() => buscarParaCarrito(val), 280);
+    const val=e.target.value.trim();
+    const res=document.getElementById("scan-results");
+    if(!val){res.style.display="none";res.innerHTML="";return;}
+    scanTimeout=setTimeout(()=>buscarParaCarrito(val),260);
   });
 
-  document.getElementById("login-pass").addEventListener("keydown", e => {
-    if (e.key === "Enter") hacerLogin();
+  // atajos de teclado
+  document.addEventListener("keydown",e=>{
+    if(e.key==="F2"){e.preventDefault();finalizarVenta();}
+    if(e.key==="Escape")cerrarModal();
   });
 
-  document.getElementById("scan-input").addEventListener("keydown", e => {
-    if (e.key === "Escape") {
-      document.getElementById("scan-results").style.display = "none";
-      e.target.value = "";
+  document.getElementById("login-pass").addEventListener("keydown",e=>{
+    if(e.key==="Enter")hacerLogin();
+  });
+  document.getElementById("scan-input").addEventListener("keydown",e=>{
+    if(e.key==="Escape"){
+      document.getElementById("scan-results").style.display="none";
+      e.target.value="";
     }
   });
 });
 
-// ─── Búsqueda POS ────────────────────────────────────────────────────────────
+/* ═══════════════════════════════════════════════════════════════
+   CAJA — BÚSQUEDA
+═══════════════════════════════════════════════════════════════ */
 async function buscarParaCarrito(q) {
-  const resultsEl = document.getElementById("scan-results");
+  const res=document.getElementById("scan-results");
+  res.style.display="block";
   try {
-    // 1. Si son exactamente 4 dígitos → buscar por código corto directo
-    if (/^\d{4}$/.test(q)) {
-      const byCorto = await api("GET", "/productos/corto/" + q).catch(() => null);
-      if (byCorto) {
-        const variante = byCorto.variantes.find(v => v.codigo_corto === q);
-        if (variante) {
-          agregarAlCarrito(byCorto, variante);
-          document.getElementById("scan-input").value = "";
-          resultsEl.style.display = "none";
-          resultsEl.innerHTML = "";
-          return;
-        }
+    // 1. código corto exacto (4 dígitos)
+    if(/^\d{4}$/.test(q)){
+      const p=await api("GET","/productos/corto/"+q).catch(()=>null);
+      if(p){
+        const v=p.variantes.find(v=>v.codigo_corto===q);
+        if(v){agregarAlCarrito(p,v);res.style.display="none";res.innerHTML="";document.getElementById("scan-input").value="";return;}
       }
     }
-
-    // 2. Intentar por código de barras
-    const byBarras = await api("GET", "/productos/barras/" + encodeURIComponent(q)).catch(() => null);
-    if (byBarras) {
-      const variante = byBarras.variantes.find(v => v.codigo_barras === q);
-      if (variante) {
-        agregarAlCarrito(byBarras, variante);
-        document.getElementById("scan-input").value = "";
-        resultsEl.style.display = "none";
-        resultsEl.innerHTML = "";
-        return;
-      }
+    // 2. código de barras
+    const pb=await api("GET","/productos/barras/"+encodeURIComponent(q)).catch(()=>null);
+    if(pb){
+      const v=pb.variantes.find(v=>v.codigo_barras===q);
+      if(v){agregarAlCarrito(pb,v);res.style.display="none";res.innerHTML="";document.getElementById("scan-input").value="";return;}
     }
-    const lista = await api("GET", `/productos/?q=${encodeURIComponent(q)}`);
-    if (!lista || !lista.length) {
-      resultsEl.style.display = "block";
-      resultsEl.innerHTML = `<div style="padding:1rem;color:var(--text-3);font-size:.88rem;text-align:center"><i class="fa-solid fa-magnifying-glass"></i> Sin resultados para "${q}"</div>`;
+    // 3. búsqueda por nombre
+    const lista=await api("GET",`/productos/?q=${encodeURIComponent(q)}`);
+    if(!lista||!lista.length){
+      res.innerHTML=`<div style="padding:1rem;color:var(--text-3);font-size:.86rem;text-align:center"><i class="fa-solid fa-magnifying-glass"></i> Sin resultados para "${q}"</div>`;
       return;
     }
-    resultsEl.style.display = "block";
-    resultsEl.innerHTML = lista.map(p => `
+    res.innerHTML=lista.map(p=>`
       <div class="search-result-item">
         <div style="flex:1;min-width:0">
-          <div class="search-result-name">${p.nombre}</div>
-          <div class="search-result-cat"><span class="badge ${CAT_COLORS[p.categoria]||'badge-gray'}">${CATEGORIAS[p.categoria]}</span></div>
-          <div class="talla-chips" style="margin-top:.5rem">
-            ${p.variantes.map(v => `
-              <button class="talla-chip ${v.stock<=0?'agotado':''}"
-                onclick="${v.stock>0?`agregarAlCarrito(${JSON.stringify(p).replace(/"/g,"&quot;")},${JSON.stringify(v).replace(/"/g,"&quot;")})`:'void 0'}">
-                ${v.talla}${v.color?' '+v.color:''}<span style="font-weight:400;opacity:.7"> ×${v.stock}</span>
+          <div class="sr-name">${p.nombre}</div>
+          <div style="margin-top:.25rem"><span class="badge ${CAT_CSS[p.categoria]||''}">${CATEGORIAS[p.categoria]}</span></div>
+          <div class="talla-chips">
+            ${p.variantes.map(v=>`
+              <button class="talla-chip${v.stock<=0?' agotado':''}"
+                ${v.stock>0?`onclick="agregarAlCarrito(${JSON.stringify(p).replace(/"/g,"&quot;")},${JSON.stringify(v).replace(/"/g,"&quot;")})"`:""}>
+                ${v.talla}${v.color?' '+v.color:''}
+                <span style="font-weight:400;opacity:.65">×${v.stock}</span>
               </button>`).join("")}
           </div>
         </div>
-        <div class="search-result-price">${fmt(p.precio)}</div>
+        <div class="sr-price">${fmt(p.precio)}</div>
       </div>`).join("");
-  } catch(e) {
-    resultsEl.style.display = "block";
-    resultsEl.innerHTML = `<div style="padding:1rem;color:var(--danger);font-size:.88rem">${e.message}</div>`;
+  } catch(e){
+    res.innerHTML=`<div style="padding:1rem;color:var(--danger);font-size:.86rem">${e.message}</div>`;
   }
 }
 
 function agregarAlCarrito(producto, variante) {
-  if (variante.stock <= 0) { toast("Sin stock: " + producto.nombre + " talla " + variante.talla, "error"); return; }
-  const idx = carrito.findIndex(c => c.variante.id === variante.id);
-  if (idx >= 0) {
-    if (carrito[idx].cantidad >= variante.stock) { toast("No hay más stock disponible", "error"); return; }
+  if(variante.stock<=0){toast("Sin stock: "+producto.nombre+" talla "+variante.talla,"error");return;}
+  const idx=carrito.findIndex(c=>c.variante.id===variante.id);
+  if(idx>=0){
+    if(carrito[idx].cantidad>=variante.stock){toast("No hay más stock disponible","error");return;}
     carrito[idx].cantidad++;
   } else {
-    carrito.push({ producto, variante, cantidad: 1 });
+    carrito.push({producto,variante,cantidad:1});
+    // micro-animación en el badge
+    const badge=document.getElementById("cart-count");
+    badge.style.transform="scale(1.4)";
+    setTimeout(()=>badge.style.transform="",200);
   }
   renderCarrito();
-  document.getElementById("scan-input").value = "";
-  document.getElementById("scan-results").style.display = "none";
-  document.getElementById("scan-results").innerHTML = "";
+  document.getElementById("scan-input").value="";
+  document.getElementById("scan-results").style.display="none";
+  document.getElementById("scan-results").innerHTML="";
   document.getElementById("scan-input").focus();
 }
 
-function quitarDelCarrito(idx) {
-  carrito.splice(idx, 1);
-  renderCarrito();
-}
-
-function cambiarCantidad(idx, delta) {
-  carrito[idx].cantidad = Math.max(1, carrito[idx].cantidad + delta);
-  renderCarrito();
-}
+function quitarDelCarrito(idx){carrito.splice(idx,1);renderCarrito();}
+function cambiarCantidad(idx,delta){carrito[idx].cantidad=Math.max(1,carrito[idx].cantidad+delta);renderCarrito();}
 
 function renderCarrito() {
-  const el    = document.getElementById("cart");
-  const total = carrito.reduce((s, c) => s + c.producto.precio * c.cantidad, 0);
-  const count = carrito.reduce((s, c) => s + c.cantidad, 0);
-
-  document.getElementById("cart-count").textContent   = count;
-  document.getElementById("cart-total").textContent   = fmt(total);
-  document.getElementById("summary-subtotal").textContent = fmt(total);
-
-  if (!carrito.length) {
-    el.innerHTML = `<div class="cart-empty"><i class="fa-solid fa-cart-shopping"></i><p>Busca o escanea productos para agregarlos</p></div>`;
+  const el=document.getElementById("cart");
+  const total=carrito.reduce((s,c)=>s+c.producto.precio*c.cantidad,0);
+  const count=carrito.reduce((s,c)=>s+c.cantidad,0);
+  document.getElementById("cart-count").textContent=count;
+  document.getElementById("cart-total").textContent=fmt(total);
+  document.getElementById("summary-subtotal").textContent=fmt(total);
+  if(!carrito.length){
+    el.innerHTML=`<div class="cart-empty"><i class="fa-solid fa-cart-shopping"></i><p>Busca o escanea productos</p></div>`;
     return;
   }
-
-  el.innerHTML = carrito.map((c, i) => `
+  el.innerHTML=carrito.map((c,i)=>`
     <div class="cart-row">
       <div class="cart-row-info">
         <div class="cart-row-name">${c.producto.nombre}</div>
-        <div class="cart-row-sub">Talla ${c.variante.talla}${c.variante.color?' · '+c.variante.color:''} · ${fmt(c.producto.precio)} c/u</div>
+        <div class="cart-row-sub">T${c.variante.talla}${c.variante.color?' · '+c.variante.color:''} · ${fmt(c.producto.precio)}</div>
       </div>
       <div class="qty-ctrl">
-        <button class="qty-btn" onclick="cambiarCantidad(${i},-1)"><i class="fa-solid fa-minus"></i></button>
+        <button class="qty-btn" onclick="cambiarCantidad(${i},-1)" aria-label="Quitar uno"><i class="fa-solid fa-minus"></i></button>
         <span class="qty-num">${c.cantidad}</span>
-        <button class="qty-btn" onclick="cambiarCantidad(${i},1)"><i class="fa-solid fa-plus"></i></button>
+        <button class="qty-btn" onclick="cambiarCantidad(${i},1)" aria-label="Agregar uno"><i class="fa-solid fa-plus"></i></button>
       </div>
-      <div class="cart-row-price">${fmt(c.producto.precio * c.cantidad)}</div>
-      <button class="btn-icon cart-del" onclick="quitarDelCarrito(${i})"><i class="fa-solid fa-trash-can"></i></button>
+      <div class="cart-row-price num">${fmt(c.producto.precio*c.cantidad)}</div>
+      <button class="btn-icon cart-del" onclick="quitarDelCarrito(${i})" aria-label="Eliminar"><i class="fa-solid fa-trash-can"></i></button>
     </div>`).join("");
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   CAJA — COBRAR
+═══════════════════════════════════════════════════════════════ */
 async function finalizarVenta() {
-  if (!carrito.length) { toast("El carrito está vacío", "error"); return; }
-
-  const itemsHtml = carrito.map((c, i) => `
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:.5rem 0;border-bottom:1px solid var(--border)">
-      <div style="flex:1;min-width:0">
-        <div style="font-weight:600;font-size:.88rem">${c.producto.nombre}</div>
-        <div style="font-size:.78rem;color:var(--text-3)">Talla ${c.variante.talla} × ${c.cantidad}</div>
-      </div>
-      <div style="display:flex;align-items:center;gap:.5rem">
-        <input type="number" id="precio-item-${i}" value="${c.producto.precio}"
-          min="0" step="1000" style="width:110px;text-align:right;font-weight:700"
-          oninput="recalcularTotal()">
-      </div>
-    </div>`).join("");
-
-  const subtotal = carrito.reduce((s,c) => s + c.producto.precio * c.cantidad, 0);
+  if(!carrito.length){toast("El carrito está vacío","error");return;}
+  const subtotal=carrito.reduce((s,c)=>s+c.producto.precio*c.cantidad,0);
 
   abrirModal(`
     <div class="modal-header">
-      <h2><i class="fa-solid fa-money-bill-wave" style="color:var(--success)"></i> Confirmar cobro</h2>
-      <button class="btn-icon" onclick="cerrarModal()"><i class="fa-solid fa-xmark"></i></button>
+      <h2><i class="fa-solid fa-money-bill-wave" style="color:var(--success)"></i> Cobrar venta</h2>
+      <button class="btn-icon" onclick="cerrarModal()" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-body">
-      <p style="font-size:.82rem;color:var(--text-3);margin-bottom:.75rem">Puedes ajustar el precio de cada ítem antes de cobrar.</p>
-      ${itemsHtml}
-      <div style="margin-top:1rem;background:var(--bg);border-radius:var(--radius);padding:1rem">
-        <div style="display:flex;justify-content:space-between;font-size:.85rem;color:var(--text-2);margin-bottom:.4rem">
-          <span>Subtotal original</span><span>${fmt(subtotal)}</span>
+      <p class="t-xs c-3" style="margin-bottom:.75rem">Ajusta el precio de cada ítem si aplica descuento.</p>
+      ${carrito.map((c,i)=>`
+        <div style="display:flex;align-items:center;gap:.75rem;padding:.5rem 0;border-bottom:1px solid var(--border)">
+          <div style="flex:1;min-width:0">
+            <div class="fw-6 t-sm">${c.producto.nombre}</div>
+            <div class="t-xs c-3">Talla ${c.variante.talla} × ${c.cantidad}</div>
+          </div>
+          <input type="number" id="pi-${i}" value="${c.producto.precio}" min="0" step="1000"
+            style="width:120px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums"
+            oninput="recalcularTotal()">
+        </div>`).join("")}
+
+      <div class="cobro-total-box" style="margin-top:1rem">
+        <div class="label">Total a cobrar</div>
+        <div class="amount" id="modal-total">${fmt(subtotal)}</div>
+      </div>
+
+      <div style="margin-bottom:.5rem">
+        <label style="margin-bottom:.5rem">Método de pago</label>
+        <div class="pay-methods">
+          <button class="pay-method selected" id="pm-efectivo" onclick="seleccionarPago('efectivo')"><i class="fa-solid fa-money-bill"></i>Efectivo</button>
+          <button class="pay-method" id="pm-tarjeta" onclick="seleccionarPago('tarjeta')"><i class="fa-solid fa-credit-card"></i>Tarjeta</button>
+          <button class="pay-method" id="pm-transferencia" onclick="seleccionarPago('transferencia')"><i class="fa-solid fa-mobile-screen"></i>Transferencia</button>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;border-top:2px solid var(--border);padding-top:.75rem;margin-top:.5rem">
-          <span style="font-weight:700;font-size:1rem">Total a cobrar</span>
-          <span id="modal-total" style="font-size:1.5rem;font-weight:800;color:var(--success)">${fmt(subtotal)}</span>
+      </div>
+
+      <div id="efectivo-block">
+        <div class="form-field">
+          <label>¿Con cuánto paga el cliente?</label>
+          <input type="number" id="pago-cliente" placeholder="Ej: 200000" step="1000" oninput="calcularCambio()">
+        </div>
+        <div id="cambio-box" style="display:none" class="cambio-row">
+          <span>Cambio</span><span id="cambio-val" class="num"></span>
         </div>
       </div>
     </div>
@@ -309,64 +328,86 @@ async function finalizarVenta() {
       <button class="btn-success" onclick="confirmarVenta()"><i class="fa-solid fa-check"></i> Confirmar cobro</button>
     </div>
   `);
+  metodoPago="efectivo";
 }
 
-function recalcularTotal() {
-  let total = 0;
-  carrito.forEach((c, i) => {
-    const input = document.getElementById(`precio-item-${i}`);
-    const precio = parseFloat(input?.value || c.producto.precio);
-    total += precio * c.cantidad;
+function recalcularTotal(){
+  let t=0;
+  carrito.forEach((_,i)=>{
+    const inp=document.getElementById(`pi-${i}`);
+    t+=parseFloat(inp?.value||0)*carrito[i].cantidad;
   });
-  const el = document.getElementById("modal-total");
-  if (el) el.textContent = fmt(total);
+  const el=document.getElementById("modal-total");
+  if(el)el.textContent=fmt(t);
+  calcularCambio();
 }
 
-async function confirmarVenta() {
-  // leer precios ajustados del modal
-  const itemsConPrecio = carrito.map((c, i) => {
-    const input = document.getElementById(`precio-item-${i}`);
-    const precioAjustado = input ? parseFloat(input.value) : c.producto.precio;
-    return { variante_id: c.variante.id, cantidad: c.cantidad, precio_unitario: precioAjustado };
+function seleccionarPago(m){
+  metodoPago=m;
+  ["efectivo","tarjeta","transferencia"].forEach(x=>{
+    const btn=document.getElementById("pm-"+x);
+    if(btn)btn.classList.toggle("selected",x===m);
   });
+  const eb=document.getElementById("efectivo-block");
+  if(eb)eb.style.display=m==="efectivo"?"block":"none";
+}
 
-  cerrarModal();
-  try {
-    const resp = await api("POST", "/ventas/", { items: itemsConPrecio });
-    if (!resp) return;
-    carrito = [];
-    renderCarrito();
-    mostrarTicket(resp);
-    cargarQuickList();
-    toast("Venta registrada exitosamente", "success");
-  } catch(e) {
-    toast("Error al registrar venta: " + e.message, "error");
+function calcularCambio(){
+  const totalEl=document.getElementById("modal-total");
+  const pagoEl =document.getElementById("pago-cliente");
+  const cambioBox=document.getElementById("cambio-box");
+  const cambioVal=document.getElementById("cambio-val");
+  if(!totalEl||!pagoEl||!cambioBox||!cambioVal)return;
+  const total=parseFloat(totalEl.textContent.replace(/[^0-9]/g,""));
+  const pago =parseFloat(pagoEl.value||0);
+  if(pago>=total){
+    cambioBox.style.display="flex";
+    cambioVal.textContent=fmt(pago-total);
+  } else {
+    cambioBox.style.display="none";
   }
 }
 
-function mostrarTicket(venta) {
+async function confirmarVenta(){
+  const items=carrito.map((c,i)=>{
+    const inp=document.getElementById(`pi-${i}`);
+    return{variante_id:c.variante.id,cantidad:c.cantidad,precio_unitario:inp?parseFloat(inp.value):c.producto.precio};
+  });
+  cerrarModal();
+  try{
+    const r=await api("POST","/ventas/",{items});
+    if(!r)return;
+    carrito=[];
+    renderCarrito();
+    mostrarTicket(r);
+    cargarQuickList();
+    toast("Venta registrada","success");
+  }catch(e){toast("Error: "+e.message,"error");}
+}
+
+function mostrarTicket(venta){
   abrirModal(`
     <div class="modal-header">
-      <h2><i class="fa-solid fa-circle-check" style="color:var(--success)"></i> Venta #${venta.venta_id}</h2>
+      <h2><i class="fa-solid fa-circle-check" style="color:var(--success)"></i> Venta #${venta.venta_id} registrada</h2>
       <button class="btn-icon" onclick="cerrarModal()"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-body">
       <div class="ticket">
         <table>
-          <thead><tr><th>Producto</th><th>Talla</th><th>Cant</th><th>Precio</th><th>Subtotal</th></tr></thead>
+          <thead><tr><th>Producto</th><th>T.</th><th>Cant</th><th style="text-align:right">Precio</th><th style="text-align:right">Subtotal</th></tr></thead>
           <tbody>
             ${venta.items.map(i=>`<tr>
-              <td>${i.nombre}</td>
+              <td class="wrap-cell">${i.nombre}</td>
               <td>${i.talla}${i.color?' '+i.color:''}</td>
               <td>${i.cantidad}</td>
-              <td>${fmt(i.precio_unitario)}</td>
-              <td><strong>${fmt(i.subtotal)}</strong></td>
+              <td class="td-price">${fmt(i.precio_unitario)}</td>
+              <td class="td-price">${fmt(i.subtotal)}</td>
             </tr>`).join("")}
           </tbody>
         </table>
         <div class="ticket-total">
-          <span style="font-weight:600">Total cobrado</span>
-          <span>${fmt(venta.total)}</span>
+          <span class="fw-6">Total cobrado</span>
+          <span class="ticket-total-val num">${fmt(venta.total)}</span>
         </div>
       </div>
     </div>
@@ -376,115 +417,199 @@ function mostrarTicket(venta) {
   `);
 }
 
-async function cargarQuickList() {
-  try {
-    const productos = await api("GET", "/productos/");
-    if (!productos) return;
-    const el = document.getElementById("quick-list");
-    el.innerHTML = productos.slice(0, 12).map(p => {
-      const stock = p.variantes.reduce((s,v)=>s+v.stock, 0);
-      return `<div class="quick-prod-card" onclick="enfocarBusqueda('${p.nombre.replace(/'/g,"\\'")}')">
-        <div class="quick-prod-name">${p.nombre}</div>
-        <div class="quick-prod-price">${fmt(p.precio)}</div>
-        <div class="quick-prod-stock"><i class="fa-solid fa-cubes" style="font-size:.65rem"></i> ${stock} uds</div>
+async function cargarQuickList(){
+  try{
+    const ps=await api("GET","/productos/");
+    if(!ps)return;
+    document.getElementById("quick-list").innerHTML=ps.slice(0,12).map(p=>{
+      const st=p.variantes.reduce((s,v)=>s+v.stock,0);
+      return`<div class="quick-card" onclick="enfocarBusqueda('${p.nombre.replace(/'/g,"\\'")}')">
+        <div class="qc-name">${p.nombre}</div>
+        <div class="qc-price num">${fmt(p.precio)}</div>
+        <div class="qc-stock"><i class="fa-solid fa-cubes" style="font-size:.6rem"></i> ${st} uds</div>
       </div>`;
     }).join("");
-  } catch(e) {}
+  }catch(e){}
 }
 
-function enfocarBusqueda(nombre) {
-  const inp = document.getElementById("scan-input");
-  inp.value = nombre;
-  inp.focus();
+function enfocarBusqueda(nombre){
+  const inp=document.getElementById("scan-input");
+  inp.value=nombre;inp.focus();
   buscarParaCarrito(nombre);
 }
 
-// ─── Inventario ──────────────────────────────────────────────────────────────
-async function cargarInventario() {
-  const q   = document.getElementById("inv-buscar").value;
-  const cat = document.getElementById("inv-categoria").value;
-  let url = "/productos/?";
-  if (q)   url += `q=${encodeURIComponent(q)}&`;
-  if (cat) url += `categoria=${cat}`;
+/* ═══════════════════════════════════════════════════════════════
+   INVENTARIO
+═══════════════════════════════════════════════════════════════ */
+let _invData=[];
 
-  const tbody = document.getElementById("inv-body");
-  tbody.innerHTML = `<tr><td colspan="7"><div class="loading"><div class="spinner"></div> Cargando...</div></td></tr>`;
+function stockClass(n){
+  if(n===0)return{num:"sn-zero",bar:"sb-zero",label:"Agotado",badge:"badge-red"};
+  if(n<5) return{num:"sn-low", bar:"sb-low", label:"Bajo",    badge:"badge-amber"};
+  if(n<15)return{num:"sn-mid", bar:"sb-mid", label:"Medio",   badge:"badge-amber"};
+  return       {num:"sn-high",bar:"sb-high",label:"OK",       badge:"badge-green"};
+}
 
-  const productos = await api("GET", url);
-  if (!productos) return;
+function stockBar(n,max=30){
+  const pct=Math.min(100,Math.round((n/max)*100));
+  const sc=stockClass(n);
+  return`<div class="stock-bar ${sc.bar}">
+    <div class="stock-bar-track"><div class="stock-bar-fill" style="width:${pct}%"></div></div>
+    <span class="stock-num ${sc.num}">${n}</span>
+  </div>`;
+}
 
-  // stats
-  const totalUnidades = productos.reduce((s,p) => s + p.variantes.reduce((a,v)=>a+v.stock,0), 0);
-  const lowStock = productos.filter(p => p.variantes.reduce((s,v)=>s+v.stock,0) < 5).length;
-  document.getElementById("stat-total").textContent  = productos.length;
-  document.getElementById("stat-stock").textContent  = totalUnidades;
-  document.getElementById("stat-low").textContent    = lowStock;
+async function cargarInventario(){
+  const q  =document.getElementById("inv-buscar").value;
+  const cat=document.getElementById("inv-categoria").value;
+  let url="/productos/?";
+  if(q)  url+=`q=${encodeURIComponent(q)}&`;
+  if(cat)url+=`categoria=${cat}`;
 
-  if (!productos.length) {
-    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><i class="fa-solid fa-box-open"></i><p>No se encontraron productos</p></div></td></tr>`;
+  const tbody=document.getElementById("inv-body");
+  const cards=document.getElementById("inv-cards");
+
+  // skeleton
+  tbody.innerHTML=`<tr><td colspan="7">${skelRows(5)}</td></tr>`;
+  cards.innerHTML=skelCards(3);
+
+  const ps=await api("GET",url);
+  if(!ps)return;
+  _invData=ps;
+
+  const totalU=ps.reduce((s,p)=>s+p.variantes.reduce((a,v)=>a+v.stock,0),0);
+  const lowCount=ps.filter(p=>p.variantes.reduce((s,v)=>s+v.stock,0)<5).length;
+  document.getElementById("stat-total").textContent=ps.length;
+  document.getElementById("stat-stock").textContent=totalU;
+  document.getElementById("stat-low").textContent=lowCount;
+
+  if(!ps.length){
+    tbody.innerHTML=`<tr><td colspan="7"><div class="empty-state"><i class="fa-solid fa-box-open"></i><p>No se encontraron productos</p><button class="btn-primary" style="margin-top:.5rem" onclick="abrirNuevoProducto()"><i class="fa-solid fa-plus"></i> Agregar producto</button></div></td></tr>`;
+    cards.innerHTML=`<div class="empty-state"><i class="fa-solid fa-box-open"></i><p>No se encontraron productos</p></div>`;
     return;
   }
 
-  tbody.innerHTML = productos.map(p => {
-    const stockTotal = p.variantes.reduce((s,v)=>s+v.stock, 0);
-    let stockClass = "stock-ok", stockLabel = "Disponible", badgeClass = "badge-green";
-    if (stockTotal === 0)   { stockClass = "stock-zero"; stockLabel = "Agotado";   badgeClass = "badge-red";    }
-    else if (stockTotal < 5){ stockClass = "stock-low";  stockLabel = "Bajo stock"; badgeClass = "badge-yellow"; }
+  renderInvTable(ps);
+  renderInvCards(ps);
+}
 
-    return `<tr>
+function renderInvTable(ps){
+  document.getElementById("inv-body").innerHTML=ps.map(p=>{
+    const st=p.variantes.reduce((s,v)=>s+v.stock,0);
+    const sc=stockClass(st);
+    return`<tr>
       <td><span class="td-code">${p.codigo}</span></td>
-      <td><strong>${p.nombre}</strong></td>
-      <td><span class="badge ${CAT_COLORS[p.categoria]||'badge-gray'}">${CATEGORIAS[p.categoria]}</span></td>
-      <td><strong>${fmt(p.precio)}</strong></td>
-      <td><span class="${stockClass}">${stockTotal}</span></td>
-      <td><span class="badge ${badgeClass}">${stockLabel}</span></td>
+      <td class="wrap-cell" style="min-width:160px"><span class="fw-6">${p.nombre}</span></td>
+      <td><span class="badge ${CAT_CSS[p.categoria]||''}">${CATEGORIAS[p.categoria]}</span></td>
+      <td class="td-price">${fmt(p.precio)}</td>
+      <td>${stockBar(st)}</td>
+      <td><span class="badge ${sc.badge}">${sc.label}</span></td>
       <td>
-        <div style="display:flex;gap:.4rem">
-          <button class="btn-icon" title="Ver detalle" onclick="verProducto(${p.id})"><i class="fa-solid fa-eye"></i></button>
-          ${usuarioActual?.rol==='admin'?`<button class="btn-icon" title="Editar precio" onclick="editarPrecio(${p.id},'${p.nombre.replace(/'/g,"\\'")}',${p.precio})"><i class="fa-solid fa-pen"></i></button>`:''}
+        <div style="display:flex;gap:.25rem">
+          <button class="btn-icon" title="Ver detalle" aria-label="Ver detalle" onclick="verProducto(${p.id})"><i class="fa-solid fa-eye"></i></button>
+          ${usuarioActual?.rol==='admin'?`<button class="btn-icon" title="Editar precio" aria-label="Editar precio" onclick="editarPrecio(${p.id},'${p.nombre.replace(/'/g,"\\'")}',${p.precio})"><i class="fa-solid fa-pen"></i></button>`:''}
         </div>
       </td>
     </tr>`;
   }).join("");
 }
 
-async function verProducto(id) {
-  const p = await api("GET", `/productos/${id}`);
-  if (!p) return;
-  const esAdmin = usuarioActual?.rol === "admin";
+function renderInvCards(ps){
+  document.getElementById("inv-cards").innerHTML=ps.map(p=>{
+    const st=p.variantes.reduce((s,v)=>s+v.stock,0);
+    const sc=stockClass(st);
+    return`<div class="inv-card">
+      <div class="inv-card-header">
+        <div>
+          <div class="fw-6 t-base">${p.nombre}</div>
+          <div style="margin-top:.25rem"><span class="badge ${CAT_CSS[p.categoria]||''}">${CATEGORIAS[p.categoria]}</span></div>
+        </div>
+        <div style="text-align:right">
+          <div class="td-price t-base">${fmt(p.precio)}</div>
+          <span class="badge ${sc.badge}" style="margin-top:.25rem">${sc.label} · ${st}</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:.4rem;margin-top:.5rem">
+        <button class="btn-ghost" style="flex:1;padding:.4rem" onclick="verProducto(${p.id})"><i class="fa-solid fa-eye"></i> Ver</button>
+        ${usuarioActual?.rol==='admin'?`<button class="btn-ghost" style="flex:1;padding:.4rem" onclick="editarPrecio(${p.id},'${p.nombre.replace(/'/g,"\\'")}',${p.precio})"><i class="fa-solid fa-pen"></i> Precio</button>`:''}
+      </div>
+    </div>`;
+  }).join("");
+}
+
+/* ordenar tabla */
+let sortState={col:-1,asc:true};
+function sortTable(tableId,col){
+  const thead=document.querySelector(`#${tableId} thead`);
+  thead.querySelectorAll("th").forEach((th,i)=>{
+    th.classList.remove("sort-asc","sort-desc");
+    if(i===col)th.classList.add(sortState.col===col&&sortState.asc?"sort-desc":"sort-asc");
+  });
+  const asc=sortState.col===col?!sortState.asc:true;
+  sortState={col,asc};
+  const sorted=[..._invData].sort((a,b)=>{
+    let va,vb;
+    if(col===0){va=a.codigo;vb=b.codigo;}
+    else if(col===1){va=a.nombre;vb=b.nombre;}
+    else if(col===2){va=a.categoria;vb=b.categoria;}
+    else if(col===3){va=a.precio;vb=b.precio;}
+    else if(col===4){va=a.variantes.reduce((s,v)=>s+v.stock,0);vb=b.variantes.reduce((s,v)=>s+v.stock,0);}
+    else return 0;
+    if(typeof va==="string")return asc?va.localeCompare(vb):vb.localeCompare(va);
+    return asc?va-vb:vb-va;
+  });
+  renderInvTable(sorted);
+}
+
+/* skeletons */
+function skelRows(n){
+  return Array.from({length:n}).map(()=>`
+    <tr>${Array.from({length:7}).map(()=>`<td><div class="skel" style="height:16px;width:${60+Math.random()*40}%"></div></td>`).join("")}</tr>
+  `).join("");
+}
+function skelCards(n){
+  return Array.from({length:n}).map(()=>`
+    <div class="inv-card"><div class="skel" style="height:18px;margin-bottom:.5rem"></div><div class="skel" style="height:14px;width:60%"></div></div>
+  `).join("");
+}
+
+async function verProducto(id){
+  const p=await api("GET",`/productos/${id}`);
+  if(!p)return;
+  const admin=usuarioActual?.rol==="admin";
   abrirModal(`
     <div class="modal-header">
       <h2>${p.nombre}</h2>
       <button class="btn-icon" onclick="cerrarModal()"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-body">
-      <div style="display:flex;gap:.6rem;margin-bottom:1.25rem;flex-wrap:wrap">
-        <span class="badge ${CAT_COLORS[p.categoria]||'badge-gray'}">${CATEGORIAS[p.categoria]}</span>
-        <span class="badge badge-blue"><i class="fa-solid fa-tag"></i> ${fmt(p.precio)}</span>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem">
+        <span class="badge ${CAT_CSS[p.categoria]||''}">${CATEGORIAS[p.categoria]}</span>
+        <span class="badge badge-blue num"><i class="fa-solid fa-tag"></i> ${fmt(p.precio)}</span>
         <span class="badge badge-gray"><i class="fa-solid fa-barcode"></i> ${p.codigo}</span>
       </div>
-      <table>
-        <thead><tr><th>Talla</th><th>Color</th><th>Stock</th><th>Cód. corto</th><th>Cód. barras</th>${esAdmin?'<th>Ajustar stock</th>':''}</tr></thead>
-        <tbody>
-          ${p.variantes.map(v=>`<tr>
-            <td><strong>${v.talla}</strong></td>
-            <td>${v.color||'—'}</td>
-            <td><span class="${v.stock===0?'stock-zero':v.stock<3?'stock-low':'stock-ok'}">${v.stock}</span></td>
-            <td>
-              ${esAdmin ? `<div style="display:flex;gap:.4rem;align-items:center">
-                <input type="text" id="cc-${v.id}" value="${v.codigo_corto||''}" maxlength="4" placeholder="1000" style="width:70px;text-align:center;font-weight:700;font-size:1rem">
-                <button class="btn-primary" style="padding:.35rem .6rem" title="Guardar código" onclick="guardarCodigoCorto(${p.id},${v.id})"><i class="fa-solid fa-check"></i></button>
-              </div>`
-              : `<span class="td-code" style="font-size:1rem;font-weight:700">${v.codigo_corto||'—'}</span>`}
-            </td>
-            <td><span class="td-code">${v.codigo_barras||'—'}</span></td>
-            ${esAdmin?`<td style="display:flex;gap:.4rem;align-items:center">
-              <input type="number" id="stock-${v.id}" value="${v.stock}" min="0" style="width:70px">
-              <button class="btn-primary" style="padding:.35rem .7rem" onclick="actualizarStock(${p.id},${v.id})"><i class="fa-solid fa-check"></i></button>
-            </td>`:''}
-          </tr>`).join("")}
-        </tbody>
-      </table>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Talla</th><th>Color</th><th>Stock</th><th>Cód. corto</th><th>Cód. barras</th>${admin?'<th>Ajustar</th>':''}</tr></thead>
+          <tbody>
+            ${p.variantes.map(v=>`<tr>
+              <td><strong>${v.talla}</strong></td>
+              <td>${v.color||'—'}</td>
+              <td>${stockBar(v.stock,20)}</td>
+              <td>${admin?`<div style="display:flex;gap:.3rem;align-items:center">
+                <input type="text" id="cc-${v.id}" value="${v.codigo_corto||''}" maxlength="4" placeholder="1000"
+                  style="width:68px;text-align:center;font-weight:700;font-size:.95rem;font-variant-numeric:tabular-nums">
+                <button class="btn-primary" style="padding:.3rem .55rem" onclick="guardarCodigoCorto(${p.id},${v.id})"><i class="fa-solid fa-check"></i></button>
+              </div>`:`<span class="td-code fw-7">${v.codigo_corto||'—'}</span>`}</td>
+              <td><span class="td-code">${v.codigo_barras||'—'}</span></td>
+              ${admin?`<td><div style="display:flex;gap:.3rem;align-items:center">
+                <input type="number" id="stk-${v.id}" value="${v.stock}" min="0" style="width:68px">
+                <button class="btn-primary" style="padding:.3rem .55rem" onclick="actualizarStock(${p.id},${v.id})"><i class="fa-solid fa-check"></i></button>
+              </div></td>`:''}
+            </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="cerrarModal()">Cerrar</button>
@@ -492,42 +617,41 @@ async function verProducto(id) {
   `);
 }
 
-async function guardarCodigoCorto(productoId, varianteId) {
-  const val = document.getElementById(`cc-${varianteId}`).value.trim();
-  if (!/^\d{4}$/.test(val)) { toast("El código debe ser exactamente 4 dígitos numéricos", "error"); return; }
-  try {
-    await api("PATCH", `/productos/${productoId}/variantes/${varianteId}/codigo-corto`, { codigo_corto: val });
-    toast(`Código ${val} asignado`, "success");
-    verProducto(productoId);
-  } catch(e) { toast(e.message, "error"); }
+async function guardarCodigoCorto(pid,vid){
+  const val=document.getElementById(`cc-${vid}`).value.trim();
+  if(!/^\d{4}$/.test(val)){toast("Debe ser exactamente 4 dígitos","error");return;}
+  try{
+    await api("PATCH",`/productos/${pid}/variantes/${vid}/codigo-corto`,{codigo_corto:val});
+    toast(`Código ${val} asignado`,"success");
+    verProducto(pid);
+  }catch(e){toast(e.message,"error");}
 }
 
-async function actualizarStock(productoId, varianteId) {
-  const val = parseInt(document.getElementById(`stock-${varianteId}`).value);
-  if (isNaN(val) || val < 0) { toast("Valor inválido", "error"); return; }
-  try {
-    await api("PATCH", `/productos/${productoId}/variantes/${varianteId}/stock`, { stock: val });
-    toast("Stock actualizado", "success");
-    cargarInventario();
-    cerrarModal();
-  } catch(e) { toast(e.message, "error"); }
+async function actualizarStock(pid,vid){
+  const val=parseInt(document.getElementById(`stk-${vid}`).value);
+  if(isNaN(val)||val<0){toast("Valor inválido","error");return;}
+  try{
+    await api("PATCH",`/productos/${pid}/variantes/${vid}/stock`,{stock:val});
+    toast("Stock actualizado","success");
+    cargarInventario();cerrarModal();
+  }catch(e){toast(e.message,"error");}
 }
 
-async function editarPrecio(id, nombre, precioActual) {
+async function editarPrecio(id,nombre,precioActual){
   abrirModal(`
     <div class="modal-header">
       <h2><i class="fa-solid fa-pen" style="color:var(--primary)"></i> Editar precio</h2>
       <button class="btn-icon" onclick="cerrarModal()"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-body">
-      <p style="color:var(--text-2);margin-bottom:1rem">${nombre}</p>
+      <p class="c-2 fw-6" style="margin-bottom:1rem">${nombre}</p>
       <div class="form-field">
         <label>Precio actual</label>
-        <input type="text" value="${fmt(precioActual)}" disabled style="background:#f8fafc;color:var(--text-3)">
+        <input type="text" value="${fmt(precioActual)}" disabled style="background:var(--surface-2);color:var(--text-3)">
       </div>
       <div class="form-field">
         <label>Nuevo precio (COP)</label>
-        <input type="number" id="nuevo-precio-val" placeholder="Ej: 115000" value="${precioActual}">
+        <input type="number" id="nuevo-precio-val" placeholder="Ej: 115000" value="${precioActual}" autofocus>
       </div>
     </div>
     <div class="modal-footer">
@@ -537,36 +661,31 @@ async function editarPrecio(id, nombre, precioActual) {
   `);
 }
 
-async function guardarPrecio(id) {
-  const precio = parseFloat(document.getElementById("nuevo-precio-val").value);
-  if (isNaN(precio) || precio <= 0) { toast("Precio inválido", "error"); return; }
-  try {
-    await api("PATCH", `/productos/${id}`, { precio });
-    toast("Precio actualizado a " + fmt(precio), "success");
-    cargarInventario();
-    cerrarModal();
-  } catch(e) { toast(e.message, "error"); }
+async function guardarPrecio(id){
+  const precio=parseFloat(document.getElementById("nuevo-precio-val").value);
+  if(isNaN(precio)||precio<=0){toast("Precio inválido","error");return;}
+  try{
+    await api("PATCH",`/productos/${id}`,{precio});
+    toast("Precio actualizado a "+fmt(precio),"success");
+    cargarInventario();cerrarModal();
+  }catch(e){toast(e.message,"error");}
 }
 
-function abrirNuevoProducto() {
+function abrirNuevoProducto(){
   abrirModal(`
     <div class="modal-header">
       <h2><i class="fa-solid fa-plus" style="color:var(--primary)"></i> Nuevo producto</h2>
       <button class="btn-icon" onclick="cerrarModal()"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-body">
-      <div class="form-row">
-        <div class="form-field" style="grid-column:1/-1">
-          <label>Nombre del producto</label>
-          <input id="np-nombre" placeholder="Ej: Jean Nacional Desgastado">
-        </div>
+      <div class="form-field">
+        <label>Nombre del producto</label>
+        <input id="np-nombre" placeholder="Ej: Jean Nacional Desgastado" autofocus>
       </div>
       <div class="form-row">
         <div class="form-field">
           <label>Categoría</label>
-          <select id="np-categoria">
-            ${Object.entries(CATEGORIAS).map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}
-          </select>
+          <select id="np-categoria">${Object.entries(CATEGORIAS).map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select>
         </div>
         <div class="form-field">
           <label>Precio (COP)</label>
@@ -575,11 +694,11 @@ function abrirNuevoProducto() {
       </div>
       <div class="form-row">
         <div class="form-field">
-          <label>Tallas <span style="color:var(--text-3)">(separadas por coma)</span></label>
-          <input id="np-tallas" placeholder="28,30,32,34,36,38,40,42">
+          <label>Tallas <span class="c-3">(separadas por coma)</span></label>
+          <input id="np-tallas" placeholder="28,30,32,34,36">
         </div>
         <div class="form-field">
-          <label>Color <span style="color:var(--text-3)">(opcional)</span></label>
+          <label>Color <span class="c-3">(opcional)</span></label>
           <input id="np-color" placeholder="Azul">
         </div>
       </div>
@@ -589,120 +708,141 @@ function abrirNuevoProducto() {
           <input id="np-stock" type="number" value="0" min="0">
         </div>
         <div class="form-field">
-          <label>Descripción <span style="color:var(--text-3)">(opcional)</span></label>
+          <label>Descripción <span class="c-3">(opcional)</span></label>
           <input id="np-desc" placeholder="">
         </div>
       </div>
     </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="cerrarModal()">Cancelar</button>
-      <button class="btn-primary" onclick="guardarNuevoProducto()"><i class="fa-solid fa-floppy-disk"></i> Guardar producto</button>
+      <button class="btn-primary" onclick="guardarNuevoProducto()"><i class="fa-solid fa-floppy-disk"></i> Guardar</button>
     </div>
   `);
 }
 
-async function guardarNuevoProducto() {
-  const nombre      = document.getElementById("np-nombre").value.trim();
-  const categoria   = document.getElementById("np-categoria").value;
-  const precio      = parseFloat(document.getElementById("np-precio").value);
-  const descripcion = document.getElementById("np-desc").value.trim();
-  const tallasRaw   = document.getElementById("np-tallas").value;
-  const color       = document.getElementById("np-color").value.trim() || null;
-  const stock       = parseInt(document.getElementById("np-stock").value) || 0;
-
-  if (!nombre || !precio) { toast("Nombre y precio son obligatorios", "error"); return; }
-  const tallas = tallasRaw ? tallasRaw.split(",").map(t=>t.trim()).filter(Boolean) : ["Única"];
-
-  try {
-    await api("POST", "/productos/", {
-      nombre, categoria, precio, descripcion: descripcion||null,
-      variantes: tallas.map(t => ({ talla: t, color, stock }))
-    });
-    toast("Producto creado exitosamente", "success");
-    cerrarModal();
-    cargarInventario();
-  } catch(e) { toast(e.message, "error"); }
+async function guardarNuevoProducto(){
+  const nombre    =document.getElementById("np-nombre").value.trim();
+  const categoria =document.getElementById("np-categoria").value;
+  const precio    =parseFloat(document.getElementById("np-precio").value);
+  const descripcion=document.getElementById("np-desc").value.trim();
+  const tallasRaw =document.getElementById("np-tallas").value;
+  const color     =document.getElementById("np-color").value.trim()||null;
+  const stock     =parseInt(document.getElementById("np-stock").value)||0;
+  if(!nombre||!precio){toast("Nombre y precio son obligatorios","error");return;}
+  const tallas=tallasRaw?tallasRaw.split(",").map(t=>t.trim()).filter(Boolean):["Única"];
+  try{
+    await api("POST","/productos/",{nombre,categoria,precio,descripcion:descripcion||null,variantes:tallas.map(t=>({talla:t,color,stock}))});
+    toast("Producto creado","success");
+    cerrarModal();cargarInventario();
+  }catch(e){toast(e.message,"error");}
 }
 
-// ─── Ventas ──────────────────────────────────────────────────────────────────
-async function cargarResumenVentas() {
-  try {
-    const r = await api("GET", "/ventas/reportes/resumen");
-    if (!r) return;
-    document.getElementById("v-stat-count").textContent    = r.total_ventas;
-    document.getElementById("v-stat-ingresos").textContent = fmt(r.total_ingresos);
-    document.getElementById("v-stat-top").textContent      = r.top_productos[0]?.nombre || "—";
-  } catch(e) {}
+/* ═══════════════════════════════════════════════════════════════
+   VENTAS
+═══════════════════════════════════════════════════════════════ */
+async function cargarResumenVentas(){
+  try{
+    const r=await api("GET","/ventas/reportes/resumen");
+    if(!r)return;
+    document.getElementById("v-stat-count").textContent=r.total_ventas;
+    document.getElementById("v-stat-ingresos").textContent=fmt(r.total_ingresos);
+    document.getElementById("v-stat-top").textContent=r.top_productos[0]?.nombre||"—";
+  }catch(e){}
 }
 
-async function cargarVentas() {
-  const desde = document.getElementById("v-desde").value;
-  const hasta = document.getElementById("v-hasta").value;
-  let url = "/ventas/?";
-  if (desde) url += `desde=${desde}&`;
-  if (hasta) url += `hasta=${hasta}`;
+async function cargarVentas(){
+  const desde=document.getElementById("v-desde").value;
+  const hasta=document.getElementById("v-hasta").value;
+  let url="/ventas/?";
+  if(desde)url+=`desde=${desde}&`;
+  if(hasta)url+=`hasta=${hasta}`;
 
-  const tbody = document.getElementById("ventas-body");
-  tbody.innerHTML = `<tr><td colspan="6"><div class="loading"><div class="spinner"></div> Cargando...</div></td></tr>`;
+  const tbody=document.getElementById("ventas-body");
+  tbody.innerHTML=`<tr><td colspan="6"><div class="loading"><div class="spinner"></div> Cargando…</div></td></tr>`;
 
-  const ventas = await api("GET", url);
-  if (!ventas) return;
-
-  if (!ventas.length) {
-    tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><i class="fa-solid fa-receipt"></i><p>No hay ventas en este período</p></div></td></tr>`;
+  const vs=await api("GET",url);
+  if(!vs)return;
+  if(!vs.length){
+    tbody.innerHTML=`<tr><td colspan="6"><div class="empty-state">
+      <i class="fa-solid fa-receipt"></i>
+      <p>No hay ventas en este período</p>
+      <button class="btn-primary" style="margin-top:.5rem" onclick="cambiarTab('caja')"><i class="fa-solid fa-cash-register"></i> Ir a Caja</button>
+    </div></td></tr>`;
     return;
   }
-
-  tbody.innerHTML = ventas.map(v => `
+  tbody.innerHTML=vs.map(v=>`
     <tr>
       <td><span class="td-code">#${v.id}</span></td>
-      <td style="color:var(--text-2);font-size:.85rem">${fmtDate(v.creado_en)}</td>
+      <td class="c-2 t-sm" style="white-space:nowrap">${fmtDate(v.creado_en)}</td>
       <td>
-        <div style="display:flex;align-items:center;gap:.5rem">
-          <div style="width:26px;height:26px;border-radius:50%;background:${avatarColor(v.vendedor)};display:grid;place-items:center;color:#fff;font-size:.7rem;font-weight:700">${avatarLetter(v.vendedor)}</div>
-          ${v.vendedor}
+        <div style="display:flex;align-items:center;gap:.45rem">
+          <div style="width:24px;height:24px;border-radius:50%;background:${avatarColor(v.vendedor)};display:grid;place-items:center;color:#fff;font-size:.68rem;font-weight:700;flex-shrink:0">${avatarLetter(v.vendedor)}</div>
+          <span class="t-sm">${v.vendedor}</span>
         </div>
       </td>
-      <td><span class="badge badge-gray">${v.cantidad_items} ud.</span></td>
-      <td><strong>${fmt(v.total)}</strong></td>
-      <td><button class="btn-icon" title="Ver detalle" onclick="verVenta(${v.id})"><i class="fa-solid fa-eye"></i></button></td>
+      <td><span class="badge badge-gray num">${v.cantidad_items}</span></td>
+      <td class="td-price num">${fmt(v.total)}</td>
+      <td style="text-align:center"><button class="btn-icon" title="Ver detalle" aria-label="Ver detalle venta ${v.id}" onclick="verVenta(${v.id})"><i class="fa-solid fa-eye"></i></button></td>
     </tr>`).join("");
 }
 
-function limpiarFiltrosVentas() {
-  document.getElementById("v-desde").value = "";
-  document.getElementById("v-hasta").value = "";
+/* atajos de fecha */
+function filtroHoy(){
+  const h=today();
+  document.getElementById("v-desde").value=h;
+  document.getElementById("v-hasta").value=h;
+  resaltarAtajo("hoy");cargarVentas();
+}
+function filtro7dias(){
+  document.getElementById("v-desde").value=daysAgo(6);
+  document.getElementById("v-hasta").value=today();
+  resaltarAtajo("7d");cargarVentas();
+}
+function filtroMes(){
+  document.getElementById("v-desde").value=monthStart();
+  document.getElementById("v-hasta").value=today();
+  resaltarAtajo("mes");cargarVentas();
+}
+function limpiarFiltrosVentas(){
+  document.getElementById("v-desde").value="";
+  document.getElementById("v-hasta").value="";
+  document.querySelectorAll(".date-shortcut").forEach(b=>b.classList.remove("active"));
   cargarVentas();
 }
+function resaltarAtajo(key){
+  const btns=document.querySelectorAll(".date-shortcut");
+  btns.forEach((b,i)=>{b.classList.toggle("active",[0,1,2].indexOf(i)===["hoy","7d","mes"].indexOf(key));});
+}
 
-async function verVenta(id) {
-  const v = await api("GET", `/ventas/${id}`);
-  if (!v) return;
+async function verVenta(id){
+  const v=await api("GET",`/ventas/${id}`);
+  if(!v)return;
   abrirModal(`
     <div class="modal-header">
       <h2><i class="fa-solid fa-receipt" style="color:var(--primary)"></i> Venta #${v.id}</h2>
       <button class="btn-icon" onclick="cerrarModal()"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-body">
-      <div style="display:flex;gap:.6rem;margin-bottom:1.25rem;flex-wrap:wrap">
+      <div style="display:flex;gap:.45rem;margin-bottom:1rem;flex-wrap:wrap">
         <span class="badge badge-gray"><i class="fa-regular fa-clock"></i> ${fmtDate(v.creado_en)}</span>
         <span class="badge badge-blue"><i class="fa-solid fa-user"></i> ${v.vendedor}</span>
       </div>
       <div class="ticket">
         <table>
-          <thead><tr><th>Producto</th><th>Talla</th><th>Cant</th><th>P. unitario</th><th>Subtotal</th></tr></thead>
+          <thead><tr><th>Producto</th><th>T.</th><th>Cant</th><th style="text-align:right">P. unit.</th><th style="text-align:right">Subtotal</th></tr></thead>
           <tbody>
             ${v.items.map(i=>`<tr>
-              <td>${i.nombre}</td>
+              <td class="wrap-cell">${i.nombre}</td>
               <td>${i.talla}${i.color?' '+i.color:''}</td>
               <td>${i.cantidad}</td>
-              <td>${fmt(i.precio_unitario)}</td>
-              <td><strong>${fmt(i.subtotal)}</strong></td>
+              <td class="td-price num">${fmt(i.precio_unitario)}</td>
+              <td class="td-price num">${fmt(i.subtotal)}</td>
             </tr>`).join("")}
           </tbody>
         </table>
         <div class="ticket-total">
-          <span>Total</span><span>${fmt(v.total)}</span>
+          <span class="fw-6">Total</span>
+          <span class="ticket-total-val num">${fmt(v.total)}</span>
         </div>
       </div>
     </div>
@@ -712,41 +852,39 @@ async function verVenta(id) {
   `);
 }
 
-// ─── Usuarios ────────────────────────────────────────────────────────────────
-async function cargarUsuarios() {
-  const usuarios = await api("GET", "/auth/usuarios");
-  if (!usuarios) return;
-  document.getElementById("usuarios-body").innerHTML = usuarios.map(u => `
+/* ═══════════════════════════════════════════════════════════════
+   USUARIOS
+═══════════════════════════════════════════════════════════════ */
+async function cargarUsuarios(){
+  const us=await api("GET","/auth/usuarios");
+  if(!us)return;
+  document.getElementById("usuarios-body").innerHTML=us.map(u=>`
     <tr>
       <td>
-        <div style="display:flex;align-items:center;gap:.7rem">
-          <div class="user-avatar-cell" style="background:${avatarColor(u.nombre)}">${avatarLetter(u.nombre)}</div>
-          <strong>${u.nombre}</strong>
+        <div style="display:flex;align-items:center;gap:.6rem">
+          <div class="u-avatar" style="background:${avatarColor(u.nombre)}">${avatarLetter(u.nombre)}</div>
+          <span class="fw-6">${u.nombre}</span>
         </div>
       </td>
-      <td style="color:var(--text-2)">${u.email}</td>
+      <td class="c-2 t-sm">${u.email}</td>
       <td><span class="badge ${u.rol==='admin'?'badge-blue':'badge-gray'}">${u.rol}</span></td>
       <td><span class="badge ${u.activo?'badge-green':'badge-red'}">${u.activo?'Activo':'Inactivo'}</span></td>
-      <td>
-        ${u.id !== usuarioActual.id && u.activo
-          ? `<button class="btn-danger" style="padding:.35rem .7rem;font-size:.8rem" onclick="desactivarUsuario(${u.id})"><i class="fa-solid fa-ban"></i> Desactivar</button>`
-          : ''}
-      </td>
+      <td>${u.id!==usuarioActual.id&&u.activo
+        ?`<button class="btn-danger" style="padding:.32rem .65rem;font-size:.78rem" onclick="desactivarUsuario(${u.id})"><i class="fa-solid fa-ban"></i> Desactivar</button>`
+        :''}</td>
     </tr>`).join("");
 }
 
-function abrirNuevoUsuario() {
+function abrirNuevoUsuario(){
   abrirModal(`
     <div class="modal-header">
       <h2><i class="fa-solid fa-user-plus" style="color:var(--primary)"></i> Nuevo usuario</h2>
       <button class="btn-icon" onclick="cerrarModal()"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-body">
-      <div class="form-row">
-        <div class="form-field" style="grid-column:1/-1">
-          <label>Nombre completo</label>
-          <input id="nuevo-nombre-m" placeholder="Ej: María González">
-        </div>
+      <div class="form-field">
+        <label>Nombre completo</label>
+        <input id="nuevo-nombre-m" placeholder="Ej: María González" autofocus>
       </div>
       <div class="form-row">
         <div class="form-field">
@@ -761,7 +899,7 @@ function abrirNuevoUsuario() {
       <div class="form-field">
         <label>Rol</label>
         <select id="nuevo-rol-m">
-          <option value="vendedor">Vendedor — solo puede vender y consultar</option>
+          <option value="vendedor">Vendedor — solo vender y consultar</option>
           <option value="admin">Administrador — acceso completo</option>
         </select>
       </div>
@@ -773,28 +911,26 @@ function abrirNuevoUsuario() {
   `);
 }
 
-async function crearUsuario() {
-  const nombre = document.getElementById("nuevo-nombre-m").value.trim();
-  const email  = document.getElementById("nuevo-email-m").value.trim();
-  const pass   = document.getElementById("nuevo-pass-m").value;
-  const rol    = document.getElementById("nuevo-rol-m").value;
-  if (!nombre || !email || !pass) { toast("Completa todos los campos", "error"); return; }
-  try {
-    await api("POST", "/auth/usuarios", { nombre, email, password: pass, rol });
-    toast("Usuario creado exitosamente", "success");
-    cerrarModal();
-    cargarUsuarios();
-  } catch(e) { toast(e.message, "error"); }
+async function crearUsuario(){
+  const nombre=document.getElementById("nuevo-nombre-m").value.trim();
+  const email =document.getElementById("nuevo-email-m").value.trim();
+  const pass  =document.getElementById("nuevo-pass-m").value;
+  const rol   =document.getElementById("nuevo-rol-m").value;
+  if(!nombre||!email||!pass){toast("Completa todos los campos","error");return;}
+  try{
+    await api("POST","/auth/usuarios",{nombre,email,password:pass,rol});
+    toast("Usuario creado","success");cerrarModal();cargarUsuarios();
+  }catch(e){toast(e.message,"error");}
 }
 
-async function desactivarUsuario(id) {
+async function desactivarUsuario(id){
   abrirModal(`
     <div class="modal-header">
-      <h2><i class="fa-solid fa-triangle-exclamation" style="color:var(--warning)"></i> Confirmar</h2>
+      <h2><i class="fa-solid fa-triangle-exclamation" style="color:var(--warning)"></i> Confirmar desactivación</h2>
       <button class="btn-icon" onclick="cerrarModal()"><i class="fa-solid fa-xmark"></i></button>
     </div>
     <div class="modal-body">
-      <p>¿Estás seguro de que quieres desactivar este usuario? No podrá iniciar sesión.</p>
+      <p>¿Desactivar este usuario? No podrá iniciar sesión hasta que un administrador lo reactive.</p>
     </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="cerrarModal()">Cancelar</button>
@@ -803,19 +939,20 @@ async function desactivarUsuario(id) {
   `);
 }
 
-async function confirmarDesactivar(id) {
+async function confirmarDesactivar(id){
   cerrarModal();
-  await api("DELETE", `/auth/usuarios/${id}`);
-  toast("Usuario desactivado", "info");
+  await api("DELETE",`/auth/usuarios/${id}`);
+  toast("Usuario desactivado","info");
   cargarUsuarios();
 }
 
-// ─── Modal ───────────────────────────────────────────────────────────────────
-function abrirModal(html) {
-  document.getElementById("modal-content").innerHTML = html;
+/* ═══════════════════════════════════════════════════════════════
+   MODAL
+═══════════════════════════════════════════════════════════════ */
+function abrirModal(html){
+  document.getElementById("modal-content").innerHTML=html;
   document.getElementById("modal-bg").classList.add("open");
 }
-
-function cerrarModal() {
+function cerrarModal(){
   document.getElementById("modal-bg").classList.remove("open");
 }
