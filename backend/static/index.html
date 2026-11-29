@@ -3,160 +3,600 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tienda de Ropa — Sistema</title>
+<title>Tienda — POS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 <style>
-  * { margin:0; padding:0; box-sizing:border-box; font-family: system-ui, sans-serif; }
-  body { background:#f0f2f5; color:#222; }
-  .login { max-width:380px; margin:12vh auto; background:#fff; padding:2rem; border-radius:12px; box-shadow:0 2px 12px rgba(0,0,0,.08); display:flex; flex-direction:column; }
-  .login h1 { font-size:1.3rem; margin-bottom:1.5rem; }
-  input, select { width:100%; padding:.6rem .8rem; border:1px solid #ccc; border-radius:8px; margin-bottom:1rem; font-size:1rem; }
-  button { cursor:pointer; border:none; border-radius:8px; padding:.6rem 1.2rem; font-size:1rem; }
-  .btn-primary { background:#1a73e8; color:#fff; width:100%; }
-  .btn-danger { background:#d93025; color:#fff; }
-  .btn-ghost { background:#e8eaed; color:#333; }
-  .btn-success { background:#188038; color:#fff; }
-  .error { color:#d93025; margin-bottom:1rem; font-size:.9rem; }
-  #app { display:none; }
-  nav { background:#1a2a4a; color:#fff; padding:.8rem 1.5rem; display:flex; align-items:center; gap:1.5rem; }
-  nav .logo { font-weight:bold; font-size:1.1rem; }
-  nav button, nav .tab { background:transparent; color:#cdd5e5; padding:.4rem .9rem; border-radius:6px; }
-  nav .tab.active { background:rgba(255,255,255,.15); color:#fff; }
-  nav .spacer { flex:1; }
-  nav .user { font-size:.9rem; color:#cdd5e5; }
-  main { max-width:1100px; margin:1.5rem auto; padding:0 1rem; }
-  .card { background:#fff; border-radius:12px; padding:1.5rem; box-shadow:0 1px 4px rgba(0,0,0,.06); margin-bottom:1rem; }
-  .grid { display:grid; grid-template-columns:2fr 1fr; gap:1rem; }
-  @media(max-width:800px){ .grid{grid-template-columns:1fr;} }
-  h2 { font-size:1.15rem; margin-bottom:1rem; }
-  table { width:100%; border-collapse:collapse; font-size:.95rem; }
-  th, td { text-align:left; padding:.5rem .6rem; border-bottom:1px solid #eee; }
-  th { color:#555; font-weight:600; font-size:.85rem; }
-  .scan-box { display:flex; gap:.5rem; }
-  .scan-box input { margin-bottom:0; font-size:1.15rem; padding:.8rem; }
-  .cart-item { display:flex; justify-content:space-between; align-items:center; padding:.6rem 0; border-bottom:1px solid #eee; }
-  .cart-total { font-size:1.4rem; font-weight:bold; color:#188038; margin-top:1rem; text-align:right; }
-  .badge { display:inline-block; padding:.15rem .6rem; border-radius:12px; font-size:.8rem; background:#e8f0fe; color:#1a73e8; }
-  .muted { color:#777; font-size:.85rem; }
-  .stock-low { color:#d93025; font-weight:600; }
-  .toolbar { display:flex; gap:.5rem; margin-bottom:1rem; flex-wrap:wrap; }
-  .toolbar input, .toolbar select { width:auto; margin-bottom:0; }
-  .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.4); display:none; align-items:center; justify-content:center; }
-  .modal-bg.open { display:flex; }
-  .modal { background:#fff; border-radius:12px; padding:1.5rem; width:min(600px, 92vw); max-height:85vh; overflow:auto; }
-  .row { display:flex; gap:.7rem; flex-wrap:wrap; align-items:center; }
-  .prod-card { border:1px solid #e0e0e0; border-radius:10px; padding:1rem; background:#fff; }
-  .add-stock { width:70px; }
-  label { font-size:.85rem; color:#555; display:block; margin-bottom:.3rem; }
+/* ═══════════════════════════════════════════════════
+   TOKENS & RESET
+═══════════════════════════════════════════════════ */
+:root {
+  --bg:        #f1f5f9;
+  --surface:   #ffffff;
+  --border:    #e2e8f0;
+  --nav:       #0f172a;
+  --nav-hover: rgba(255,255,255,.08);
+  --nav-active:#2563eb;
+  --primary:   #2563eb;
+  --primary-h: #1d4ed8;
+  --success:   #16a34a;
+  --success-h: #15803d;
+  --danger:    #dc2626;
+  --danger-h:  #b91c1c;
+  --warning:   #d97706;
+  --text:      #0f172a;
+  --text-2:    #475569;
+  --text-3:    #94a3b8;
+  --radius:    10px;
+  --radius-lg: 14px;
+  --shadow:    0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+  --shadow-md: 0 4px 16px rgba(0,0,0,.10);
+  --shadow-lg: 0 10px 40px rgba(0,0,0,.14);
+  --transition:.18s ease;
+}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { font-size:15px; }
+body { font-family:'Inter', system-ui, sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+a { text-decoration:none; }
+
+/* ═══════════════════════════════════════════════════
+   SCROLLBAR
+═══════════════════════════════════════════════════ */
+::-webkit-scrollbar { width:6px; height:6px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:3px; }
+
+/* ═══════════════════════════════════════════════════
+   TYPOGRAPHY
+═══════════════════════════════════════════════════ */
+h1 { font-size:1.6rem; font-weight:700; }
+h2 { font-size:1.15rem; font-weight:600; color:var(--text); }
+h3 { font-size:1rem; font-weight:600; }
+
+/* ═══════════════════════════════════════════════════
+   FORMS
+═══════════════════════════════════════════════════ */
+input, select, textarea {
+  width:100%; padding:.55rem .85rem;
+  border:1.5px solid var(--border); border-radius:var(--radius);
+  font-family:inherit; font-size:.9rem; color:var(--text);
+  background:var(--surface); outline:none;
+  transition:border-color var(--transition), box-shadow var(--transition);
+}
+input:focus, select:focus {
+  border-color:var(--primary);
+  box-shadow:0 0 0 3px rgba(37,99,235,.12);
+}
+input::placeholder { color:var(--text-3); }
+label { display:block; font-size:.82rem; font-weight:500; color:var(--text-2); margin-bottom:.35rem; }
+
+/* ═══════════════════════════════════════════════════
+   BUTTONS
+═══════════════════════════════════════════════════ */
+button { cursor:pointer; border:none; font-family:inherit; font-size:.88rem; font-weight:500; border-radius:var(--radius); padding:.5rem 1rem; transition:all var(--transition); display:inline-flex; align-items:center; gap:.4rem; }
+button:active { transform:scale(.97); }
+.btn-primary { background:var(--primary); color:#fff; }
+.btn-primary:hover { background:var(--primary-h); }
+.btn-success { background:var(--success); color:#fff; }
+.btn-success:hover { background:var(--success-h); }
+.btn-danger { background:var(--danger); color:#fff; }
+.btn-danger:hover { background:var(--danger-h); }
+.btn-ghost { background:#f1f5f9; color:var(--text-2); border:1.5px solid var(--border); }
+.btn-ghost:hover { background:#e2e8f0; }
+.btn-icon { background:transparent; color:var(--text-2); padding:.4rem; border-radius:8px; }
+.btn-icon:hover { background:#f1f5f9; color:var(--text); }
+.btn-lg { padding:.7rem 1.4rem; font-size:.95rem; border-radius:var(--radius-lg); }
+.btn-full { width:100%; justify-content:center; }
+
+/* ═══════════════════════════════════════════════════
+   BADGES
+═══════════════════════════════════════════════════ */
+.badge { display:inline-flex; align-items:center; gap:.3rem; padding:.2rem .65rem; border-radius:20px; font-size:.75rem; font-weight:600; }
+.badge-blue   { background:#dbeafe; color:#1d4ed8; }
+.badge-green  { background:#dcfce7; color:#15803d; }
+.badge-red    { background:#fee2e2; color:#b91c1c; }
+.badge-yellow { background:#fef9c3; color:#a16207; }
+.badge-gray   { background:#f1f5f9; color:#475569; }
+
+/* ═══════════════════════════════════════════════════
+   CARD
+═══════════════════════════════════════════════════ */
+.card { background:var(--surface); border-radius:var(--radius-lg); box-shadow:var(--shadow); border:1px solid var(--border); }
+
+/* ═══════════════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════════════ */
+#toast-container { position:fixed; bottom:1.5rem; right:1.5rem; display:flex; flex-direction:column; gap:.5rem; z-index:9999; }
+.toast { padding:.75rem 1.1rem; border-radius:var(--radius); font-size:.88rem; font-weight:500; color:#fff; box-shadow:var(--shadow-md); display:flex; align-items:center; gap:.6rem; min-width:260px; animation:slideIn .2s ease; }
+.toast-success { background:var(--success); }
+.toast-error   { background:var(--danger); }
+.toast-info    { background:var(--primary); }
+@keyframes slideIn { from { opacity:0; transform:translateX(30px); } to { opacity:1; transform:translateX(0); } }
+
+/* ═══════════════════════════════════════════════════
+   LOGIN
+═══════════════════════════════════════════════════ */
+#login {
+  min-height:100vh; display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+}
+.login-box {
+  background:var(--surface); border-radius:20px; padding:2.5rem 2rem;
+  width:min(420px, 92vw); box-shadow:var(--shadow-lg);
+}
+.login-logo { text-align:center; margin-bottom:2rem; }
+.login-logo .icon { font-size:2.4rem; color:var(--primary); }
+.login-logo h1 { font-size:1.4rem; margin-top:.5rem; }
+.login-logo p { color:var(--text-2); font-size:.88rem; margin-top:.25rem; }
+.login-field { margin-bottom:1rem; }
+.login-field .input-wrap { position:relative; }
+.login-field .input-wrap i { position:absolute; left:.85rem; top:50%; transform:translateY(-50%); color:var(--text-3); font-size:.85rem; }
+.login-field .input-wrap input { padding-left:2.4rem; }
+#login-error { background:#fee2e2; color:#b91c1c; border-radius:var(--radius); padding:.6rem .9rem; font-size:.85rem; margin-bottom:1rem; display:none; }
+
+/* ═══════════════════════════════════════════════════
+   APP LAYOUT
+═══════════════════════════════════════════════════ */
+#app { display:none; min-height:100vh; flex-direction:column; }
+
+/* NAV */
+.topnav {
+  background:var(--nav); height:60px; display:flex; align-items:center;
+  padding:0 1.5rem; gap:.25rem; position:sticky; top:0; z-index:100;
+  box-shadow:0 1px 0 rgba(255,255,255,.06);
+}
+.nav-brand { display:flex; align-items:center; gap:.6rem; color:#fff; font-weight:700; font-size:1rem; margin-right:1rem; }
+.nav-brand .nav-icon { background:var(--primary); border-radius:8px; width:30px; height:30px; display:grid; place-items:center; font-size:.9rem; }
+.nav-tab { background:transparent; color:#94a3b8; padding:.45rem .85rem; border-radius:8px; font-size:.85rem; gap:.45rem; }
+.nav-tab:hover { background:var(--nav-hover); color:#e2e8f0; }
+.nav-tab.active { background:rgba(37,99,235,.25); color:#93c5fd; }
+.nav-tab i { font-size:.8rem; }
+.nav-spacer { flex:1; }
+.nav-user { display:flex; align-items:center; gap:.6rem; color:#94a3b8; font-size:.85rem; }
+.nav-user .avatar { width:30px; height:30px; background:var(--primary); border-radius:50%; display:grid; place-items:center; color:#fff; font-size:.8rem; font-weight:700; }
+.nav-logout { background:transparent; color:#94a3b8; padding:.4rem .7rem; border-radius:8px; font-size:.82rem; }
+.nav-logout:hover { background:rgba(220,38,38,.2); color:#fca5a5; }
+
+/* MAIN */
+.app-main { flex:1; padding:1.5rem; max-width:1400px; margin:0 auto; width:100%; }
+
+/* ═══════════════════════════════════════════════════
+   CAJA / POS
+═══════════════════════════════════════════════════ */
+.pos-layout { display:grid; grid-template-columns:1fr 380px; gap:1.25rem; height:calc(100vh - 93px); }
+@media(max-width:900px){ .pos-layout { grid-template-columns:1fr; height:auto; } }
+
+/* Panel izquierdo */
+.pos-left { display:flex; flex-direction:column; gap:1rem; overflow:hidden; }
+.pos-search-wrap { position:relative; }
+.pos-search-wrap i { position:absolute; left:1rem; top:50%; transform:translateY(-50%); color:var(--text-3); }
+#scan-input { padding:.75rem 1rem .75rem 2.8rem; font-size:.95rem; border-radius:var(--radius-lg); border:2px solid var(--border); }
+#scan-input:focus { border-color:var(--primary); }
+#scan-results { max-height:220px; overflow-y:auto; }
+.search-result-item { display:flex; justify-content:space-between; align-items:flex-start; padding:.85rem 1rem; border-bottom:1px solid var(--border); cursor:default; }
+.search-result-item:last-child { border-bottom:none; }
+.search-result-name { font-weight:600; font-size:.9rem; }
+.search-result-cat { font-size:.78rem; color:var(--text-3); margin-top:.1rem; }
+.search-result-price { font-weight:700; color:var(--primary); font-size:.95rem; white-space:nowrap; margin-left:1rem; }
+.talla-chips { display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.5rem; }
+.talla-chip { background:#f1f5f9; border:1.5px solid var(--border); color:var(--text-2); padding:.25rem .6rem; border-radius:6px; font-size:.78rem; font-weight:600; cursor:pointer; transition:all .15s; }
+.talla-chip:hover { background:var(--primary); border-color:var(--primary); color:#fff; }
+.talla-chip.agotado { opacity:.45; cursor:not-allowed; }
+
+/* Carrito */
+.cart-wrap { flex:1; overflow:hidden; display:flex; flex-direction:column; }
+.cart-header { padding:1rem 1.25rem .75rem; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+.cart-header h2 { font-size:1rem; }
+.cart-count { background:var(--primary); color:#fff; border-radius:20px; padding:.1rem .55rem; font-size:.75rem; font-weight:700; }
+.cart-items { flex:1; overflow-y:auto; padding:.5rem 0; }
+.cart-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2.5rem 1rem; color:var(--text-3); gap:.6rem; font-size:.9rem; }
+.cart-empty i { font-size:2rem; }
+.cart-row { display:flex; align-items:center; gap:.75rem; padding:.65rem 1.25rem; border-bottom:1px solid #f8fafc; }
+.cart-row:hover { background:#f8fafc; }
+.cart-row-info { flex:1; min-width:0; }
+.cart-row-name { font-weight:600; font-size:.88rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cart-row-sub { font-size:.78rem; color:var(--text-3); margin-top:.1rem; }
+.qty-ctrl { display:flex; align-items:center; gap:.35rem; }
+.qty-btn { width:26px; height:26px; border-radius:6px; background:#f1f5f9; color:var(--text); font-size:.9rem; display:grid; place-items:center; padding:0; }
+.qty-btn:hover { background:var(--primary); color:#fff; }
+.qty-num { font-size:.88rem; font-weight:600; min-width:20px; text-align:center; }
+.cart-row-price { font-weight:700; font-size:.9rem; color:var(--text); min-width:80px; text-align:right; }
+.cart-del { color:var(--text-3); padding:.3rem; border-radius:6px; }
+.cart-del:hover { background:#fee2e2; color:var(--danger); }
+
+/* Panel derecho (resumen + acceso rápido) */
+.pos-right { display:flex; flex-direction:column; gap:1rem; overflow-y:auto; }
+.summary-card { padding:1.25rem; }
+.summary-row { display:flex; justify-content:space-between; align-items:center; padding:.4rem 0; font-size:.88rem; color:var(--text-2); }
+.summary-row.total { border-top:2px solid var(--border); margin-top:.5rem; padding-top:.75rem; }
+.summary-row.total span:first-child { font-size:1rem; font-weight:700; color:var(--text); }
+.summary-row.total span:last-child { font-size:1.4rem; font-weight:800; color:var(--success); }
+.btn-cobrar { width:100%; padding:1rem; font-size:1rem; border-radius:var(--radius-lg); justify-content:center; gap:.6rem; margin-top:1rem; letter-spacing:.01em; }
+
+.quick-card-grid { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; }
+.quick-prod-card { padding:.85rem; cursor:pointer; border-radius:var(--radius); border:1.5px solid var(--border); transition:all var(--transition); }
+.quick-prod-card:hover { border-color:var(--primary); box-shadow:0 0 0 3px rgba(37,99,235,.1); }
+.quick-prod-name { font-size:.8rem; font-weight:600; line-height:1.3; }
+.quick-prod-price { font-size:.82rem; font-weight:700; color:var(--primary); margin-top:.3rem; }
+.quick-prod-stock { font-size:.72rem; color:var(--text-3); margin-top:.1rem; }
+
+/* ═══════════════════════════════════════════════════
+   INVENTARIO
+═══════════════════════════════════════════════════ */
+.inv-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; margin-bottom:1.25rem; }
+@media(max-width:600px){ .inv-stats { grid-template-columns:1fr; } }
+.stat-card { padding:1.1rem 1.25rem; display:flex; align-items:center; gap:1rem; }
+.stat-icon { width:44px; height:44px; border-radius:10px; display:grid; place-items:center; font-size:1.1rem; flex-shrink:0; }
+.stat-icon.blue   { background:#dbeafe; color:var(--primary); }
+.stat-icon.green  { background:#dcfce7; color:var(--success); }
+.stat-icon.orange { background:#ffedd5; color:#ea580c; }
+.stat-label { font-size:.78rem; color:var(--text-2); }
+.stat-value { font-size:1.4rem; font-weight:800; color:var(--text); line-height:1.1; }
+
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:.88rem; }
+thead th { background:#f8fafc; color:var(--text-2); font-weight:600; font-size:.78rem; text-transform:uppercase; letter-spacing:.04em; padding:.7rem 1rem; border-bottom:2px solid var(--border); text-align:left; white-space:nowrap; }
+tbody tr { transition:background var(--transition); }
+tbody tr:hover { background:#f8fafc; }
+tbody td { padding:.7rem 1rem; border-bottom:1px solid #f1f5f9; vertical-align:middle; }
+.td-code { font-family:monospace; font-size:.8rem; background:#f1f5f9; padding:.2rem .5rem; border-radius:5px; color:var(--text-2); }
+.stock-ok   { color:var(--success); font-weight:600; }
+.stock-low  { color:var(--warning); font-weight:600; }
+.stock-zero { color:var(--danger);  font-weight:600; }
+
+.toolbar { display:flex; gap:.7rem; align-items:center; flex-wrap:wrap; margin-bottom:1.25rem; }
+.toolbar input, .toolbar select { width:auto; flex:1; min-width:160px; max-width:260px; }
+.toolbar-right { margin-left:auto; }
+
+/* ═══════════════════════════════════════════════════
+   VENTAS DASHBOARD
+═══════════════════════════════════════════════════ */
+.ventas-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; margin-bottom:1.25rem; }
+@media(max-width:600px){ .ventas-stats { grid-template-columns:1fr; } }
+
+/* ═══════════════════════════════════════════════════
+   USUARIOS
+═══════════════════════════════════════════════════ */
+.user-avatar-cell { width:36px; height:36px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:700; font-size:.85rem; flex-shrink:0; }
+
+/* ═══════════════════════════════════════════════════
+   MODAL
+═══════════════════════════════════════════════════ */
+.modal-bg { position:fixed; inset:0; background:rgba(15,23,42,.55); display:none; align-items:center; justify-content:center; z-index:1000; padding:1rem; backdrop-filter:blur(2px); }
+.modal-bg.open { display:flex; }
+.modal { background:var(--surface); border-radius:var(--radius-lg); width:min(620px,100%); max-height:88vh; overflow-y:auto; box-shadow:var(--shadow-lg); animation:modalIn .2s ease; }
+@keyframes modalIn { from { opacity:0; transform:scale(.96) translateY(-8px); } to { opacity:1; transform:none; } }
+.modal-header { padding:1.25rem 1.5rem; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+.modal-header h2 { font-size:1.05rem; }
+.modal-body { padding:1.5rem; }
+.modal-footer { padding:1rem 1.5rem; border-top:1px solid var(--border); display:flex; gap:.6rem; justify-content:flex-end; }
+.form-row { display:grid; grid-template-columns:1fr 1fr; gap:.85rem; }
+@media(max-width:500px){ .form-row { grid-template-columns:1fr; } }
+.form-field { margin-bottom:.9rem; }
+
+/* ticket */
+.ticket { background:#f8fafc; border-radius:var(--radius); padding:1rem; }
+.ticket table th { background:transparent; }
+.ticket-total { display:flex; justify-content:space-between; align-items:center; margin-top:1rem; padding-top:1rem; border-top:2px solid var(--border); }
+.ticket-total span:last-child { font-size:1.3rem; font-weight:800; color:var(--success); }
+
+/* loading */
+.loading { display:flex; align-items:center; justify-content:center; padding:3rem; color:var(--text-3); gap:.6rem; }
+.spinner { width:20px; height:20px; border:2px solid var(--border); border-top-color:var(--primary); border-radius:50%; animation:spin .6s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+
+/* empty state */
+.empty-state { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:3rem 1rem; color:var(--text-3); gap:.6rem; text-align:center; }
+.empty-state i { font-size:2.5rem; }
+.empty-state p { font-size:.9rem; }
+
+/* section header */
+.section-header { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:1.25rem; gap:1rem; flex-wrap:wrap; }
+.section-title h2 { font-size:1.2rem; }
+.section-title p { font-size:.85rem; color:var(--text-2); margin-top:.2rem; }
+
+/* ═══════════════════════════════════════════════════
+   RESPONSIVE NAV
+═══════════════════════════════════════════════════ */
+@media(max-width:640px){
+  .topnav { padding:0 .75rem; gap:.1rem; }
+  .nav-brand span { display:none; }
+  .nav-tab span { display:none; }
+  .nav-tab { padding:.45rem .6rem; }
+  .nav-user .name { display:none; }
+  .app-main { padding:.75rem; }
+}
 </style>
 </head>
 <body>
 
-<!-- ─── LOGIN ─── -->
-<div class="login" id="login" style="display:flex;flex-direction:column">
-  <h1>👕 Tienda de Ropa</h1>
-  <div class="error" id="login-error"></div>
-  <label>Email</label>
-  <input type="email" id="login-email" placeholder="admin@tienda.com">
-  <label>Contraseña</label>
-  <input type="password" id="login-pass" placeholder="••••••••">
-  <button class="btn-primary" onclick="hacerLogin()">Entrar</button>
+<!-- ═══ LOGIN ═══════════════════════════════════════════════════ -->
+<div id="login">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="icon"><i class="fa-solid fa-shirt"></i></div>
+      <h1>Tienda de Ropa</h1>
+      <p>Sistema de gestión y punto de venta</p>
+    </div>
+    <div id="login-error"></div>
+    <div class="login-field">
+      <label>Correo electrónico</label>
+      <div class="input-wrap">
+        <i class="fa-solid fa-envelope"></i>
+        <input type="email" id="login-email" placeholder="admin@tienda.com">
+      </div>
+    </div>
+    <div class="login-field">
+      <label>Contraseña</label>
+      <div class="input-wrap">
+        <i class="fa-solid fa-lock"></i>
+        <input type="password" id="login-pass" placeholder="••••••••">
+      </div>
+    </div>
+    <button class="btn-primary btn-full btn-lg" style="margin-top:.5rem" onclick="hacerLogin()">
+      <i class="fa-solid fa-right-to-bracket"></i> Ingresar
+    </button>
+  </div>
 </div>
 
-<!-- ─── APP ─── -->
+<!-- ═══ APP ════════════════════════════════════════════════════ -->
 <div id="app">
-  <nav>
-    <span class="logo">👕 Tienda</span>
-    <button class="tab active" data-tab="caja" onclick="cambiarTab('caja')">Caja</button>
-    <button class="tab" data-tab="inventario" onclick="cambiarTab('inventario')">Inventario</button>
-    <button class="tab" data-tab="ventas" onclick="cambiarTab('ventas')">Ventas</button>
-    <button class="tab" data-tab="usuarios" id="tab-usuarios" style="display:none" onclick="cambiarTab('usuarios')">Usuarios</button>
-    <span class="spacer"></span>
-    <span class="user" id="user-name"></span>
-    <button class="btn-ghost" onclick="hacerLogout()">Salir</button>
+  <!-- NAV -->
+  <nav class="topnav">
+    <div class="nav-brand">
+      <div class="nav-icon"><i class="fa-solid fa-shirt"></i></div>
+      <span>Tienda</span>
+    </div>
+    <button class="nav-tab tab active" data-tab="caja" onclick="cambiarTab('caja')">
+      <i class="fa-solid fa-cash-register"></i><span>Caja</span>
+    </button>
+    <button class="nav-tab tab" data-tab="inventario" onclick="cambiarTab('inventario')">
+      <i class="fa-solid fa-boxes-stacked"></i><span>Inventario</span>
+    </button>
+    <button class="nav-tab tab" data-tab="ventas" onclick="cambiarTab('ventas')">
+      <i class="fa-solid fa-chart-line"></i><span>Ventas</span>
+    </button>
+    <button class="nav-tab tab" data-tab="usuarios" id="tab-usuarios" style="display:none" onclick="cambiarTab('usuarios')">
+      <i class="fa-solid fa-users"></i><span>Usuarios</span>
+    </button>
+    <div class="nav-spacer"></div>
+    <div class="nav-user">
+      <div class="avatar" id="user-avatar">A</div>
+      <span class="name" id="user-name"></span>
+    </div>
+    <button class="nav-logout" onclick="hacerLogout()">
+      <i class="fa-solid fa-right-from-bracket"></i>
+    </button>
   </nav>
 
-  <main>
-    <!-- CAJA -->
+  <!-- MAIN -->
+  <div class="app-main">
+
+    <!-- ══ CAJA ══════════════════════════════════════════════ -->
     <section id="tab-caja">
-      <div class="grid">
-        <div class="card">
-          <h2>Caja</h2>
-          <div class="scan-box">
-            <input id="scan-input" placeholder="Escanear código de barras o buscar por nombre..." autofocus>
+      <div class="pos-layout">
+
+        <!-- Izquierda: búsqueda + carrito -->
+        <div class="pos-left">
+          <!-- Búsqueda -->
+          <div class="card" style="padding:1rem">
+            <div class="pos-search-wrap">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input id="scan-input" placeholder="Escanear código de barras o buscar producto..." autofocus>
+            </div>
+            <div id="scan-results" class="card" style="display:none;margin-top:.5rem;padding:0;overflow:hidden"></div>
           </div>
-          <div id="scan-results"></div>
-          <div id="cart"></div>
-          <div class="cart-total" id="cart-total">$ 0</div>
-          <button class="btn-success" style="width:100%;margin-top:1rem" onclick="finalizarVenta()">💵 Cobrar venta</button>
+
+          <!-- Carrito -->
+          <div class="card cart-wrap">
+            <div class="cart-header">
+              <h2><i class="fa-solid fa-cart-shopping" style="color:var(--primary)"></i> Carrito</h2>
+              <span class="cart-count" id="cart-count">0</span>
+            </div>
+            <div class="cart-items" id="cart">
+              <div class="cart-empty">
+                <i class="fa-solid fa-cart-shopping"></i>
+                <p>Busca o escanea productos para agregarlos</p>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="card">
-          <h2>Acceso rápido</h2>
-          <div id="quick-list"></div>
+
+        <!-- Derecha: resumen + acceso rápido -->
+        <div class="pos-right">
+          <!-- Resumen -->
+          <div class="card summary-card">
+            <h3 style="margin-bottom:.75rem"><i class="fa-solid fa-receipt" style="color:var(--text-3)"></i> Resumen</h3>
+            <div class="summary-row">
+              <span>Subtotal</span><span id="summary-subtotal">$ 0</span>
+            </div>
+            <div class="summary-row total">
+              <span>Total</span><span id="cart-total">$ 0</span>
+            </div>
+            <button class="btn-success btn-cobrar" onclick="finalizarVenta()">
+              <i class="fa-solid fa-money-bill-wave"></i> Cobrar venta
+            </button>
+          </div>
+
+          <!-- Acceso rápido -->
+          <div class="card" style="padding:1rem;flex:1;overflow-y:auto">
+            <h3 style="margin-bottom:.85rem;color:var(--text-2);font-size:.85rem;text-transform:uppercase;letter-spacing:.05em">
+              <i class="fa-solid fa-bolt"></i> Acceso rápido
+            </h3>
+            <div class="quick-card-grid" id="quick-list"></div>
+          </div>
         </div>
+
       </div>
     </section>
 
-    <!-- INVENTARIO -->
+    <!-- ══ INVENTARIO ═════════════════════════════════════════ -->
     <section id="tab-inventario" style="display:none">
-      <div class="card">
-        <h2>Inventario</h2>
-        <div class="toolbar">
-          <input id="inv-buscar" placeholder="Buscar producto..." oninput="cargarInventario()">
-          <select id="inv-categoria" onchange="cargarInventario()">
-            <option value="">Todas las categorías</option>
-            <option value="jean_importado">Jean importado</option>
-            <option value="jean_nacional">Jean nacional</option>
-            <option value="gorra">Gorra</option>
-            <option value="zapato">Zapato</option>
-            <option value="polo">Polo</option>
-          </select>
-          <button class="btn-primary" id="btn-nuevo-producto" onclick="abrirNuevoProducto()">+ Nuevo producto</button>
+      <div class="section-header">
+        <div class="section-title">
+          <h2>Inventario</h2>
+          <p>Gestiona productos, precios y existencias</p>
         </div>
-        <table>
-          <thead><tr><th>Código</th><th>Nombre</th><th>Categoría</th><th>Precio</th><th>Stock total</th><th></th></tr></thead>
-          <tbody id="inv-body"></tbody>
-        </table>
+        <button class="btn-primary" id="btn-nuevo-producto" onclick="abrirNuevoProducto()">
+          <i class="fa-solid fa-plus"></i> Nuevo producto
+        </button>
+      </div>
+
+      <!-- Stats -->
+      <div class="inv-stats" id="inv-stats">
+        <div class="card stat-card">
+          <div class="stat-icon blue"><i class="fa-solid fa-tag"></i></div>
+          <div><div class="stat-label">Productos</div><div class="stat-value" id="stat-total">—</div></div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-icon green"><i class="fa-solid fa-cubes"></i></div>
+          <div><div class="stat-label">Unidades en stock</div><div class="stat-value" id="stat-stock">—</div></div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-icon orange"><i class="fa-solid fa-triangle-exclamation"></i></div>
+          <div><div class="stat-label">Bajo stock</div><div class="stat-value" id="stat-low">—</div></div>
+        </div>
+      </div>
+
+      <!-- Tabla -->
+      <div class="card">
+        <div style="padding:1.1rem 1.25rem 0">
+          <div class="toolbar">
+            <div style="position:relative;flex:1;min-width:160px;max-width:300px">
+              <i class="fa-solid fa-magnifying-glass" style="position:absolute;left:.8rem;top:50%;transform:translateY(-50%);color:var(--text-3);font-size:.8rem"></i>
+              <input id="inv-buscar" placeholder="Buscar producto..." oninput="cargarInventario()" style="padding-left:2.2rem">
+            </div>
+            <select id="inv-categoria" onchange="cargarInventario()" style="flex:1;min-width:160px;max-width:220px">
+              <option value="">Todas las categorías</option>
+              <option value="jean_importado">Jean Importado</option>
+              <option value="jean_nacional">Jean Nacional</option>
+              <option value="gorra">Gorra</option>
+              <option value="zapato">Zapato</option>
+              <option value="polo">Polo</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Producto</th>
+                <th>Categoría</th>
+                <th>Precio</th>
+                <th>Stock</th>
+                <th>Estado</th>
+                <th style="width:120px">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="inv-body"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <!-- VENTAS -->
+    <!-- ══ VENTAS ═════════════════════════════════════════════ -->
     <section id="tab-ventas" style="display:none">
-      <div class="card">
-        <h2>Ventas recientes</h2>
-        <table>
-          <thead><tr><th>#</th><th>Fecha</th><th>Vendedor</th><th>Items</th><th>Total</th><th></th></tr></thead>
-          <tbody id="ventas-body"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- USUARIOS -->
-    <section id="tab-usuarios" style="display:none">
-      <div class="card">
-        <h2>Usuarios</h2>
-        <div class="row" style="margin-bottom:1rem">
-          <input id="nuevo-nombre" placeholder="Nombre" style="width:180px">
-          <input id="nuevo-email" placeholder="Email" style="width:200px">
-          <input id="nuevo-pass" type="password" placeholder="Contraseña" style="width:150px">
-          <select id="nuevo-rol" style="width:150px">
-            <option value="vendedor">Vendedor</option>
-            <option value="admin">Administrador</option>
-          </select>
-          <button class="btn-primary" onclick="crearUsuario()">Crear usuario</button>
+      <div class="section-header">
+        <div class="section-title">
+          <h2>Ventas</h2>
+          <p>Historial y estadísticas de transacciones</p>
         </div>
-        <table>
-          <thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Estado</th><th></th></tr></thead>
-          <tbody id="usuarios-body"></tbody>
-        </table>
+      </div>
+
+      <!-- Stats -->
+      <div class="ventas-stats">
+        <div class="card stat-card">
+          <div class="stat-icon blue"><i class="fa-solid fa-receipt"></i></div>
+          <div><div class="stat-label">Total transacciones</div><div class="stat-value" id="v-stat-count">—</div></div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-icon green"><i class="fa-solid fa-dollar-sign"></i></div>
+          <div><div class="stat-label">Ingresos totales</div><div class="stat-value" id="v-stat-ingresos">—</div></div>
+        </div>
+        <div class="card stat-card">
+          <div class="stat-icon orange"><i class="fa-solid fa-fire"></i></div>
+          <div><div class="stat-label">Producto top</div><div class="stat-value" id="v-stat-top" style="font-size:.95rem">—</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="padding:1.1rem 1.25rem 0">
+          <div class="toolbar">
+            <label style="margin:0;display:flex;align-items:center;gap:.4rem;font-size:.85rem;color:var(--text-2)">
+              <i class="fa-solid fa-calendar"></i> Desde
+            </label>
+            <input type="date" id="v-desde" style="width:auto;min-width:140px" onchange="cargarVentas()">
+            <label style="margin:0;display:flex;align-items:center;gap:.4rem;font-size:.85rem;color:var(--text-2)">Hasta</label>
+            <input type="date" id="v-hasta" style="width:auto;min-width:140px" onchange="cargarVentas()">
+            <button class="btn-ghost" onclick="limpiarFiltrosVentas()"><i class="fa-solid fa-xmark"></i> Limpiar</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Fecha y hora</th>
+                <th>Vendedor</th>
+                <th>Items</th>
+                <th>Total</th>
+                <th style="width:80px">Detalle</th>
+              </tr>
+            </thead>
+            <tbody id="ventas-body"></tbody>
+          </table>
+        </div>
       </div>
     </section>
-  </main>
-</div>
 
-<!-- Modal producto / venta detalle -->
+    <!-- ══ USUARIOS ═══════════════════════════════════════════ -->
+    <section id="tab-usuarios" style="display:none">
+      <div class="section-header">
+        <div class="section-title">
+          <h2>Usuarios</h2>
+          <p>Gestión de accesos y roles del sistema</p>
+        </div>
+        <button class="btn-primary" onclick="abrirNuevoUsuario()">
+          <i class="fa-solid fa-user-plus"></i> Nuevo usuario
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Usuario</th>
+                <th>Correo</th>
+                <th>Rol</th>
+                <th>Estado</th>
+                <th style="width:100px">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="usuarios-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </div><!-- /app-main -->
+</div><!-- /app -->
+
+<!-- ═══ MODAL ══════════════════════════════════════════════════ -->
 <div class="modal-bg" id="modal-bg" onclick="if(event.target===this)cerrarModal()">
   <div class="modal" id="modal-content"></div>
 </div>
+
+<!-- ═══ TOAST ══════════════════════════════════════════════════ -->
+<div id="toast-container"></div>
+
+<!-- Campos ocultos legacy (mantener compatibilidad con funciones existentes) -->
+<input id="nuevo-nombre" type="hidden">
+<input id="nuevo-email" type="hidden">
+<input id="nuevo-pass" type="hidden">
+<select id="nuevo-rol" style="display:none"><option value="vendedor">Vendedor</option><option value="admin">Administrador</option></select>
 
 <script src="/static/app.js"></script>
 </body>
