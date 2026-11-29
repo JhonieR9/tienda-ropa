@@ -599,7 +599,7 @@ async function verProducto(id){
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Talla</th><th>Color</th><th>Stock</th><th>Cód. corto</th><th>Cód. barras</th>${admin?'<th>Ajustar</th>':''}</tr></thead>
+          <thead><tr><th>Talla</th><th>Color</th><th>Stock actual</th><th>Cód. corto</th><th>Cód. barras</th>${admin?'<th>Nuevo stock</th>':''}</tr></thead>
           <tbody>
             ${p.variantes.map(v=>`<tr>
               <td><strong>${v.talla}</strong></td>
@@ -611,19 +611,64 @@ async function verProducto(id){
                 <button class="btn-primary" style="padding:.3rem .55rem" onclick="guardarCodigoCorto(${p.id},${v.id})"><i class="fa-solid fa-check"></i></button>
               </div>`:`<span class="td-code fw-7">${v.codigo_corto||'—'}</span>`}</td>
               <td><span class="td-code">${v.codigo_barras||'—'}</span></td>
-              ${admin?`<td><div style="display:flex;gap:.3rem;align-items:center">
-                <input type="number" id="stk-${v.id}" value="${v.stock}" min="0" style="width:68px">
-                <button class="btn-primary" style="padding:.3rem .55rem" onclick="actualizarStock(${p.id},${v.id})"><i class="fa-solid fa-check"></i></button>
-              </div></td>`:''}
+              ${admin?`<td>
+                <input type="number" id="stk-${v.id}" value="${v.stock}" min="0"
+                  style="width:75px;text-align:center;font-weight:700"
+                  data-pid="${p.id}" data-vid="${v.id}">
+              </td>`:''}
             </tr>`).join("")}
           </tbody>
         </table>
       </div>
+      ${admin?`
+      <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
+        <span class="t-xs c-3"><i class="fa-solid fa-circle-info"></i> Edita los stocks que necesites y guarda todo de una vez</span>
+        <button class="btn-success" onclick="guardarTodosLosStocks(${p.id})">
+          <i class="fa-solid fa-floppy-disk"></i> Guardar todos los stocks
+        </button>
+      </div>`:''}
+      ${admin?`<div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border)">
+        <button class="btn-primary" onclick="descargarEtiquetasProducto(${p.id})">
+          <i class="fa-solid fa-qrcode"></i> Descargar etiquetas QR
+        </button>
+      </div>`:''}
     </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="cerrarModal()">Cerrar</button>
+      ${admin?`<button class="btn-success" onclick="guardarTodosLosStocks(${p.id})">
+        <i class="fa-solid fa-floppy-disk"></i> Guardar stocks
+      </button>`:''}
     </div>
   `);
+}
+
+async function guardarTodosLosStocks(productoId) {
+  // recoger todos los inputs de stock del modal
+  const inputs = document.querySelectorAll(`input[data-pid="${productoId}"]`);
+  if (!inputs.length) { toast("No hay stocks para guardar", "error"); return; }
+
+  const btn = document.querySelector(".modal-footer .btn-success");
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner" style="border-top-color:#fff;width:14px;height:14px;border-width:2px"></span> Guardando…'; }
+
+  let ok = 0, errores = 0;
+  for (const input of inputs) {
+    const vid = parseInt(input.dataset.vid);
+    const val = parseInt(input.value);
+    if (isNaN(val) || val < 0) { errores++; continue; }
+    try {
+      await api("PATCH", `/productos/${productoId}/variantes/${vid}/stock`, { stock: val });
+      ok++;
+    } catch(e) { errores++; }
+  }
+
+  if (errores === 0) {
+    toast(`${ok} talla${ok!==1?'s':''} actualizadas`, "success");
+    cerrarModal();
+    cargarInventario();
+  } else {
+    toast(`${ok} OK, ${errores} con error`, "info");
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar stocks'; }
+  }
 }
 
 async function guardarCodigoCorto(pid,vid){
