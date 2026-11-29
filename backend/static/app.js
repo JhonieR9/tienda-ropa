@@ -599,7 +599,7 @@ async function verProducto(id){
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Talla</th><th>Color</th><th>Stock actual</th><th>Cód. corto</th><th>Cód. barras</th>${admin?'<th>Nuevo stock</th>':''}</tr></thead>
+          <thead><tr><th>Talla</th><th>Color</th><th>Stock actual</th><th>Cód. corto</th><th>Cód. barras</th>${admin?'<th>Nuevo stock</th><th></th>':''}</tr></thead>
           <tbody>
             ${p.variantes.map(v=>`<tr>
               <td><strong>${v.talla}</strong></td>
@@ -615,6 +615,12 @@ async function verProducto(id){
                 <input type="number" id="stk-${v.id}" value="${v.stock}" min="0"
                   style="width:75px;text-align:center;font-weight:700"
                   data-pid="${p.id}" data-vid="${v.id}">
+              </td>
+              <td>
+                <button class="btn-icon" style="color:var(--danger)" title="Eliminar talla ${v.talla}"
+                  onclick="eliminarVariante(${p.id},${v.id},'${v.talla}')">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
               </td>`:''}
             </tr>`).join("")}
           </tbody>
@@ -640,6 +646,36 @@ async function verProducto(id){
       </button>`:''}
     </div>
   `);
+}
+
+async function eliminarVariante(productoId, varianteId, talla) {
+  abrirModal(`
+    <div class="modal-header">
+      <h2><i class="fa-solid fa-trash-can" style="color:var(--danger)"></i> Eliminar talla ${talla}</h2>
+      <button class="btn-icon" onclick="cerrarModal()"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <p>¿Eliminar la talla <strong>${talla}</strong> de este producto?</p>
+      <p class="t-sm c-3" style="margin-top:.5rem">Si tiene ventas registradas no se puede eliminar.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" onclick="verProducto(${productoId})">Cancelar</button>
+      <button class="btn-danger" onclick="confirmarEliminarVariante(${productoId},${varianteId})">
+        <i class="fa-solid fa-trash-can"></i> Eliminar
+      </button>
+    </div>
+  `);
+}
+
+async function confirmarEliminarVariante(productoId, varianteId) {
+  try {
+    await api("DELETE", `/productos/${productoId}/variantes/${varianteId}`);
+    toast("Talla eliminada", "success");
+    cerrarModal();
+    cargarInventario();
+  } catch(e) {
+    toast(e.message, "error");
+  }
 }
 
 async function guardarTodosLosStocks(productoId) {

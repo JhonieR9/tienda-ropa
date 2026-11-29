@@ -251,6 +251,22 @@ def agregar_variante(
     return v
 
 
+@router.delete("/{producto_id}/variantes/{variante_id}")
+def eliminar_variante(
+    producto_id: int, variante_id: int,
+    db: Session = Depends(get_db), _: Usuario = Depends(solo_admin)
+):
+    v = db.query(Variante).filter(Variante.id == variante_id, Variante.producto_id == producto_id).first()
+    if not v:
+        raise HTTPException(status_code=404, detail="Variante no encontrada")
+    # no permitir eliminar si tiene ventas registradas
+    if v.items_venta:
+        raise HTTPException(status_code=400, detail=f"La talla {v.talla} tiene ventas registradas y no puede eliminarse")
+    db.delete(v)
+    db.commit()
+    return {"ok": True}
+
+
 @router.post("/asignar-codigos-cortos")
 def asignar_codigos_cortos_masivo(db: Session = Depends(get_db), _: Usuario = Depends(solo_admin)):
     """Asigna códigos cortos a todas las variantes que no tengan uno."""
