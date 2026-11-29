@@ -60,12 +60,12 @@ function mostrarLogin() {
 function mostrarApp() {
   document.getElementById("login").style.display = "none";
   document.getElementById("app").style.display = "block";
-  document.getElementById("app").style.display = "";
   document.getElementById("user-name").textContent = usuarioActual.nombre;
   if (usuarioActual.rol === "admin") {
-    document.getElementById("tab-usuarios").style.display = "";
-    document.getElementById("btn-nuevo-producto").style.display = "";
+    document.getElementById("tab-usuarios").style.display = "inline-block";
+    document.getElementById("btn-nuevo-producto").style.display = "inline-block";
   } else {
+    document.getElementById("tab-usuarios").style.display = "none";
     document.getElementById("btn-nuevo-producto").style.display = "none";
   }
   cambiarTab("caja");
