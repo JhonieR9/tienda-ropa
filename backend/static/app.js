@@ -988,7 +988,7 @@ function descargarEtiquetasProducto(productoId){
     </div>
     <div class="modal-footer">
       <button class="btn-ghost" onclick="cerrarModal()">Cancelar</button>
-      <button class="btn-primary" id="btn-dl-prod" onclick="fetchPDF(`/etiquetas/producto/${productoId}`,`etiquetas_${productoId}.pdf`)">
+      <button class="btn-primary" id="btn-dl-prod" onclick="fetchPDF('/etiquetas/producto/'+productoId,'etiquetas_'+productoId+'.pdf')">
         <i class="fa-solid fa-file-pdf"></i> Descargar PDF
       </button>
     </div>
