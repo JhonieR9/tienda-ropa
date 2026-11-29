@@ -58,6 +58,7 @@ class Variante(Base):
     color = Column(String(50), nullable=True)
     stock = Column(Integer, default=0, nullable=False)
     codigo_barras = Column(String(100), unique=True, index=True, nullable=True)
+    codigo_corto = Column(String(4), unique=True, index=True, nullable=True)
 
     producto = relationship("Producto", back_populates="variantes")
     items_venta = relationship("ItemVenta", back_populates="variante")

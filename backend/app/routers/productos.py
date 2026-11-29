@@ -24,6 +24,7 @@ class VarianteOut(BaseModel):
     color: Optional[str]
     stock: int
     codigo_barras: Optional[str]
+    codigo_corto: Optional[str]
 
     class Config:
         from_attributes = True
@@ -39,6 +40,9 @@ class ProductoUpdate(BaseModel):
     nombre: Optional[str] = None
     precio: Optional[float] = None
     descripcion: Optional[str] = None
+
+class CodigoCortoUpdate(BaseModel):
+    codigo_corto: str
 
 class ProductoOut(BaseModel):
     id: int
@@ -67,9 +71,17 @@ def generar_codigo(categoria: str) -> str:
     sufijo = ''.join(random.choices(string.digits, k=5))
     return f"{pref}-{sufijo}"
 
-
 def generar_codigo_barras(variante_id: int, producto_codigo: str) -> str:
     return f"{producto_codigo}-{variante_id:04d}"
+
+def siguiente_codigo_corto(db: Session) -> str:
+    """Genera el siguiente código corto de 4 dígitos disponible (1000-9999)."""
+    usados = {v.codigo_corto for v in db.query(Variante.codigo_corto).filter(Variante.codigo_corto != None).all()}
+    for n in range(1000, 10000):
+        code = str(n)
+        if code not in usados:
+            return code
+    raise HTTPException(status_code=500, detail="No hay códigos cortos disponibles")
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -100,6 +112,7 @@ def crear_producto(data: ProductoCreate, db: Session = Depends(get_db), admin: U
         db.add(variante)
         db.flush()
         variante.codigo_barras = generar_codigo_barras(variante.id, codigo)
+        variante.codigo_corto = siguiente_codigo_corto(db)
 
     db.commit()
     db.refresh(producto)
@@ -119,6 +132,14 @@ def listar_productos(
     if q:
         query = query.filter(Producto.nombre.ilike(f"%{q}%"))
     return query.order_by(Producto.nombre).all()
+
+
+@router.get("/corto/{codigo_corto}", response_model=ProductoOut)
+def obtener_por_codigo_corto(codigo_corto: str, db: Session = Depends(get_db), _: Usuario = Depends(get_usuario_actual)):
+    variante = db.query(Variante).filter(Variante.codigo_corto == codigo_corto).first()
+    if not variante:
+        raise HTTPException(status_code=404, detail="Código no encontrado")
+    return variante.producto
 
 
 @router.get("/codigo/{codigo}", response_model=ProductoOut)
@@ -190,6 +211,28 @@ def actualizar_stock(
     return v
 
 
+@router.patch("/{producto_id}/variantes/{variante_id}/codigo-corto", response_model=VarianteOut)
+def asignar_codigo_corto(
+    producto_id: int, variante_id: int, data: CodigoCortoUpdate,
+    db: Session = Depends(get_db), _: Usuario = Depends(solo_admin)
+):
+    if len(data.codigo_corto) != 4 or not data.codigo_corto.isdigit():
+        raise HTTPException(status_code=400, detail="El código debe ser exactamente 4 dígitos numéricos")
+    existe = db.query(Variante).filter(
+        Variante.codigo_corto == data.codigo_corto,
+        Variante.id != variante_id
+    ).first()
+    if existe:
+        raise HTTPException(status_code=400, detail=f"El código {data.codigo_corto} ya está en uso")
+    v = db.query(Variante).filter(Variante.id == variante_id, Variante.producto_id == producto_id).first()
+    if not v:
+        raise HTTPException(status_code=404, detail="Variante no encontrada")
+    v.codigo_corto = data.codigo_corto
+    db.commit()
+    db.refresh(v)
+    return v
+
+
 @router.post("/{producto_id}/variantes", response_model=VarianteOut)
 def agregar_variante(
     producto_id: int, data: VarianteCreate,
@@ -202,6 +245,19 @@ def agregar_variante(
     db.add(v)
     db.flush()
     v.codigo_barras = generar_codigo_barras(v.id, p.codigo)
+    v.codigo_corto = siguiente_codigo_corto(db)
     db.commit()
     db.refresh(v)
     return v
+
+
+@router.post("/asignar-codigos-cortos")
+def asignar_codigos_cortos_masivo(db: Session = Depends(get_db), _: Usuario = Depends(solo_admin)):
+    """Asigna códigos cortos a todas las variantes que no tengan uno."""
+    variantes_sin = db.query(Variante).filter(Variante.codigo_corto == None).all()
+    contador = 0
+    for v in variantes_sin:
+        v.codigo_corto = siguiente_codigo_corto(db)
+        contador += 1
+    db.commit()
+    return {"ok": True, "asignados": contador}

@@ -157,6 +157,22 @@ document.addEventListener("DOMContentLoaded", () => {
 async function buscarParaCarrito(q) {
   const resultsEl = document.getElementById("scan-results");
   try {
+    // 1. Si son exactamente 4 dígitos → buscar por código corto directo
+    if (/^\d{4}$/.test(q)) {
+      const byCorto = await api("GET", "/productos/corto/" + q).catch(() => null);
+      if (byCorto) {
+        const variante = byCorto.variantes.find(v => v.codigo_corto === q);
+        if (variante) {
+          agregarAlCarrito(byCorto, variante);
+          document.getElementById("scan-input").value = "";
+          resultsEl.style.display = "none";
+          resultsEl.innerHTML = "";
+          return;
+        }
+      }
+    }
+
+    // 2. Intentar por código de barras
     const byBarras = await api("GET", "/productos/barras/" + encodeURIComponent(q)).catch(() => null);
     if (byBarras) {
       const variante = byBarras.variantes.find(v => v.codigo_barras === q);
@@ -411,12 +427,19 @@ async function verProducto(id) {
         <span class="badge badge-gray"><i class="fa-solid fa-barcode"></i> ${p.codigo}</span>
       </div>
       <table>
-        <thead><tr><th>Talla</th><th>Color</th><th>Stock</th><th>Código barras</th>${esAdmin?'<th>Ajustar</th>':''}</tr></thead>
+        <thead><tr><th>Talla</th><th>Color</th><th>Stock</th><th>Cód. corto</th><th>Cód. barras</th>${esAdmin?'<th>Ajustar stock</th>':''}</tr></thead>
         <tbody>
           ${p.variantes.map(v=>`<tr>
             <td><strong>${v.talla}</strong></td>
             <td>${v.color||'—'}</td>
             <td><span class="${v.stock===0?'stock-zero':v.stock<3?'stock-low':'stock-ok'}">${v.stock}</span></td>
+            <td>
+              ${esAdmin ? `<div style="display:flex;gap:.4rem;align-items:center">
+                <input type="text" id="cc-${v.id}" value="${v.codigo_corto||''}" maxlength="4" placeholder="1000" style="width:70px;text-align:center;font-weight:700;font-size:1rem">
+                <button class="btn-primary" style="padding:.35rem .6rem" title="Guardar código" onclick="guardarCodigoCorto(${p.id},${v.id})"><i class="fa-solid fa-check"></i></button>
+              </div>`
+              : `<span class="td-code" style="font-size:1rem;font-weight:700">${v.codigo_corto||'—'}</span>`}
+            </td>
             <td><span class="td-code">${v.codigo_barras||'—'}</span></td>
             ${esAdmin?`<td style="display:flex;gap:.4rem;align-items:center">
               <input type="number" id="stock-${v.id}" value="${v.stock}" min="0" style="width:70px">
@@ -430,6 +453,16 @@ async function verProducto(id) {
       <button class="btn-ghost" onclick="cerrarModal()">Cerrar</button>
     </div>
   `);
+}
+
+async function guardarCodigoCorto(productoId, varianteId) {
+  const val = document.getElementById(`cc-${varianteId}`).value.trim();
+  if (!/^\d{4}$/.test(val)) { toast("El código debe ser exactamente 4 dígitos numéricos", "error"); return; }
+  try {
+    await api("PATCH", `/productos/${productoId}/variantes/${varianteId}/codigo-corto`, { codigo_corto: val });
+    toast(`Código ${val} asignado`, "success");
+    verProducto(productoId);
+  } catch(e) { toast(e.message, "error"); }
 }
 
 async function actualizarStock(productoId, varianteId) {
