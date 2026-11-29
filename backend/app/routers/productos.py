@@ -251,6 +251,32 @@ def agregar_variante(
     return v
 
 
+@router.patch("/{producto_id}/variantes/{variante_id}/talla", response_model=VarianteOut)
+def editar_talla_variante(
+    producto_id: int, variante_id: int,
+    data: dict,
+    db: Session = Depends(get_db), _: Usuario = Depends(solo_admin)
+):
+    nueva_talla = data.get("talla", "").strip()
+    if not nueva_talla:
+        raise HTTPException(status_code=400, detail="La talla no puede estar vacía")
+    v = db.query(Variante).filter(Variante.id == variante_id, Variante.producto_id == producto_id).first()
+    if not v:
+        raise HTTPException(status_code=404, detail="Variante no encontrada")
+    # verificar que no exista ya esa talla en el mismo producto
+    existe = db.query(Variante).filter(
+        Variante.producto_id == producto_id,
+        Variante.talla == nueva_talla,
+        Variante.id != variante_id
+    ).first()
+    if existe:
+        raise HTTPException(status_code=400, detail=f"Ya existe la talla {nueva_talla} en este producto")
+    v.talla = nueva_talla
+    db.commit()
+    db.refresh(v)
+    return v
+
+
 @router.delete("/{producto_id}/variantes/{variante_id}")
 def eliminar_variante(
     producto_id: int, variante_id: int,

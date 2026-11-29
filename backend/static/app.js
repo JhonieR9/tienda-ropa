@@ -602,7 +602,17 @@ async function verProducto(id){
           <thead><tr><th>Talla</th><th>Color</th><th>Stock actual</th><th>Cód. corto</th><th>Cód. barras</th>${admin?'<th>Nuevo stock</th><th></th>':''}</tr></thead>
           <tbody>
             ${p.variantes.map(v=>`<tr>
-              <td><strong>${v.talla}</strong></td>
+              <td>${admin
+                ? `<div style="display:flex;gap:.3rem;align-items:center">
+                    <input type="text" id="talla-${v.id}" value="${v.talla}"
+                      style="width:58px;text-align:center;font-weight:700;font-size:.9rem"
+                      onkeydown="if(event.key==='Enter')guardarTalla(${p.id},${v.id})">
+                    <button class="btn-icon" style="padding:.25rem" title="Guardar talla" onclick="guardarTalla(${p.id},${v.id})">
+                      <i class="fa-solid fa-check" style="font-size:.7rem;color:var(--success)"></i>
+                    </button>
+                   </div>`
+                : `<strong>${v.talla}</strong>`}
+              </td>
               <td>${v.color||'—'}</td>
               <td>${stockBar(v.stock,20)}</td>
               <td>${admin?`<div style="display:flex;gap:.3rem;align-items:center">
@@ -705,6 +715,17 @@ async function guardarTodosLosStocks(productoId) {
     toast(`${ok} OK, ${errores} con error`, "info");
     if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar stocks'; }
   }
+}
+
+async function guardarTalla(pid, vid) {
+  const input = document.getElementById(`talla-${vid}`);
+  const talla = input?.value.trim();
+  if (!talla) { toast("La talla no puede estar vacía", "error"); return; }
+  try {
+    await api("PATCH", `/productos/${pid}/variantes/${vid}/talla`, { talla });
+    toast(`Talla actualizada a ${talla}`, "success");
+    verProducto(pid);
+  } catch(e) { toast(e.message, "error"); }
 }
 
 async function guardarCodigoCorto(pid,vid){
