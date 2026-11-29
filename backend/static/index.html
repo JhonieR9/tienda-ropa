@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
 /* ═══════════════════════════════════════════════════════════════
    1. DESIGN TOKENS
@@ -438,6 +439,19 @@ tbody td.wrap-cell{white-space:normal}
    16. USUARIOS
 ═══════════════════════════════════════════════════════════════ */
 .u-avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:.82rem;flex-shrink:0}
+
+/* ═══════════════════════════════════════════════════════════════
+   17. ESCÁNER QR CÁMARA
+═══════════════════════════════════════════════════════════════ */
+.scan-cam-wrap{position:relative}
+.btn-cam{position:absolute;right:.5rem;top:50%;transform:translateY(-50%);background:var(--primary);color:#fff;border-radius:var(--r-sm);padding:.35rem .6rem;font-size:.82rem;z-index:2}
+.btn-cam:hover{background:var(--primary-h)}
+.btn-cam.activo{background:var(--danger)}
+#qr-reader-container{margin-top:.5rem;border-radius:var(--r-lg);overflow:hidden;border:2px solid var(--primary);display:none}
+#qr-reader-container.visible{display:block}
+#qr-reader{width:100%}
+#qr-reader video{border-radius:var(--r-lg)}
+.qr-estado{text-align:center;padding:.5rem;font-size:.82rem;color:var(--text-2);background:var(--surface-2);border-top:1px solid var(--border)}
 </style>
 </head>
 <body>
@@ -506,9 +520,18 @@ tbody td.wrap-cell{white-space:normal}
       <div class="pos-layout">
         <div class="pos-left">
           <div class="card" style="padding:.85rem">
-            <div class="pos-search-wrap">
-              <i class="fa-solid fa-magnifying-glass s-icon"></i>
-              <input id="scan-input" placeholder="Código de 4 dígitos, barras, o nombre del producto…" autofocus autocomplete="off">
+            <div class="scan-cam-wrap">
+              <div class="pos-search-wrap">
+                <i class="fa-solid fa-magnifying-glass s-icon"></i>
+                <input id="scan-input" placeholder="Código de 4 dígitos, barras, o nombre del producto…" autofocus autocomplete="off" style="padding-right:3rem">
+              </div>
+              <button class="btn-cam" id="btn-camara" onclick="toggleCamara()" title="Escanear con cámara">
+                <i class="fa-solid fa-camera"></i>
+              </button>
+            </div>
+            <div id="qr-reader-container">
+              <div id="qr-reader"></div>
+              <div class="qr-estado" id="qr-estado"><i class="fa-solid fa-camera"></i> Apunta la cámara al código QR de la prenda</div>
             </div>
             <div id="scan-results" class="card" style="margin-top:.5rem;padding:0;overflow:hidden"></div>
           </div>

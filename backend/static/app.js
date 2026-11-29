@@ -121,6 +121,8 @@ function mostrarApp() {
    NAV
 ═══════════════════════════════════════════════════════════════ */
 function cambiarTab(tab) {
+  // detener cámara si estaba activa
+  if (camaraActiva) detenerCamara();
   document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
   document.querySelectorAll(".app-main > section").forEach(s=>s.style.display="none");
   const sec=document.getElementById("tab-"+tab);
@@ -962,6 +964,86 @@ function abrirModal(html){
 }
 function cerrarModal(){
   document.getElementById("modal-bg").classList.remove("open");
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ESCÁNER QR — CÁMARA
+═══════════════════════════════════════════════════════════════ */
+let qrScanner = null;
+let camaraActiva = false;
+
+async function toggleCamara() {
+  if (camaraActiva) {
+    detenerCamara();
+  } else {
+    iniciarCamara();
+  }
+}
+
+async function iniciarCamara() {
+  const container = document.getElementById("qr-reader-container");
+  const btn       = document.getElementById("btn-camara");
+  const estado    = document.getElementById("qr-estado");
+
+  container.classList.add("visible");
+  btn.classList.add("activo");
+  btn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+  btn.title = "Cerrar cámara";
+  estado.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Iniciando cámara…';
+  camaraActiva = true;
+
+  try {
+    qrScanner = new Html5Qrcode("qr-reader");
+
+    // preferir cámara trasera en móvil
+    const cameras = await Html5Qrcode.getCameras();
+    if (!cameras || cameras.length === 0) {
+      estado.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> No se encontró cámara';
+      return;
+    }
+
+    // elegir cámara trasera si existe
+    const camara = cameras.find(c => /back|rear|environment/i.test(c.label)) || cameras[cameras.length - 1];
+
+    await qrScanner.start(
+      camara.id,
+      { fps: 10, qrbox: { width: 220, height: 220 }, aspectRatio: 1.5 },
+      (codigoDecodificado) => {
+        // éxito — procesar código
+        estado.innerHTML = `<i class="fa-solid fa-circle-check" style="color:var(--success)"></i> Código detectado: <strong>${codigoDecodificado}</strong>`;
+        detenerCamara();
+        document.getElementById("scan-input").value = codigoDecodificado;
+        buscarParaCarrito(codigoDecodificado);
+      },
+      () => {
+        // frame sin QR — normal, no hacer nada
+      }
+    );
+
+    estado.innerHTML = '<i class="fa-solid fa-camera" style="color:var(--primary)"></i> Apunta la cámara al código QR de la prenda';
+
+  } catch(e) {
+    console.error("Error cámara:", e);
+    estado.innerHTML = `<i class="fa-solid fa-triangle-exclamation" style="color:var(--danger)"></i> ${e.message || "No se pudo acceder a la cámara"}`;
+    camaraActiva = false;
+    btn.classList.remove("activo");
+    btn.innerHTML = '<i class="fa-solid fa-camera"></i>';
+  }
+}
+
+function detenerCamara() {
+  const container = document.getElementById("qr-reader-container");
+  const btn       = document.getElementById("btn-camara");
+
+  if (qrScanner) {
+    qrScanner.stop().catch(() => {});
+    qrScanner = null;
+  }
+  container.classList.remove("visible");
+  btn.classList.remove("activo");
+  btn.innerHTML = '<i class="fa-solid fa-camera"></i>';
+  btn.title = "Escanear con cámara";
+  camaraActiva = false;
 }
 
 /* ═══════════════════════════════════════════════════════════════
