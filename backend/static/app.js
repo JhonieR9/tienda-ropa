@@ -637,6 +637,27 @@ async function verProducto(id){
         </table>
       </div>
       ${admin?`
+      <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border)">
+        <p class="t-sm fw-6" style="margin-bottom:.6rem"><i class="fa-solid fa-plus" style="color:var(--primary)"></i> Agregar talla</p>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:flex-end">
+          <div class="form-field" style="margin:0;flex:1;min-width:80px;max-width:120px">
+            <label>Talla</label>
+            <input type="text" id="nueva-talla-val" placeholder="Ej: 44">
+          </div>
+          <div class="form-field" style="margin:0;flex:1;min-width:80px;max-width:120px">
+            <label>Color <span class="c-3">(opc.)</span></label>
+            <input type="text" id="nueva-talla-color" placeholder="Azul">
+          </div>
+          <div class="form-field" style="margin:0;flex:1;min-width:70px;max-width:100px">
+            <label>Stock inicial</label>
+            <input type="number" id="nueva-talla-stock" value="0" min="0">
+          </div>
+          <button class="btn-primary" style="margin-bottom:.05rem" onclick="agregarTalla(${p.id})">
+            <i class="fa-solid fa-plus"></i> Agregar
+          </button>
+        </div>
+      </div>`:''}
+      ${admin?`
       <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
         <span class="t-xs c-3"><i class="fa-solid fa-circle-info"></i> Edita los stocks que necesites y guarda todo de una vez</span>
         <button class="btn-success" onclick="guardarTodosLosStocks(${p.id})">
@@ -715,6 +736,18 @@ async function guardarTodosLosStocks(productoId) {
     toast(`${ok} OK, ${errores} con error`, "info");
     if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Guardar stocks'; }
   }
+}
+
+async function agregarTalla(productoId) {
+  const talla = document.getElementById("nueva-talla-val")?.value.trim();
+  const color = document.getElementById("nueva-talla-color")?.value.trim() || null;
+  const stock = parseInt(document.getElementById("nueva-talla-stock")?.value || 0);
+  if (!talla) { toast("Escribe la talla antes de agregar", "error"); return; }
+  try {
+    await api("POST", `/productos/${productoId}/variantes`, { talla, color, stock });
+    toast(`Talla ${talla} agregada`, "success");
+    verProducto(productoId);
+  } catch(e) { toast(e.message, "error"); }
 }
 
 async function guardarTalla(pid, vid) {
