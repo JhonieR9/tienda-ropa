@@ -7,7 +7,7 @@
 <style>
   * { margin:0; padding:0; box-sizing:border-box; font-family: system-ui, sans-serif; }
   body { background:#f0f2f5; color:#222; }
-  .login { max-width:380px; margin:12vh auto; background:#fff; padding:2rem; border-radius:12px; box-shadow:0 2px 12px rgba(0,0,0,.08); }
+  .login { max-width:380px; margin:12vh auto; background:#fff; padding:2rem; border-radius:12px; box-shadow:0 2px 12px rgba(0,0,0,.08); display:flex; flex-direction:column; }
   .login h1 { font-size:1.3rem; margin-bottom:1.5rem; }
   input, select { width:100%; padding:.6rem .8rem; border:1px solid #ccc; border-radius:8px; margin-bottom:1rem; font-size:1rem; }
   button { cursor:pointer; border:none; border-radius:8px; padding:.6rem 1.2rem; font-size:1rem; }
@@ -52,7 +52,7 @@
 <body>
 
 <!-- ─── LOGIN ─── -->
-<div class="login" id="login">
+<div class="login" id="login" style="display:flex;flex-direction:column">
   <h1>👕 Tienda de Ropa</h1>
   <div class="error" id="login-error"></div>
   <label>Email</label>

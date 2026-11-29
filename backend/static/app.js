@@ -53,12 +53,13 @@ async function hacerLogout() {
 }
 
 function mostrarLogin() {
-  document.getElementById("login").style.display = "";
+  document.getElementById("login").style.display = "flex";
   document.getElementById("app").style.display = "none";
 }
 
 function mostrarApp() {
   document.getElementById("login").style.display = "none";
+  document.getElementById("app").style.display = "block";
   document.getElementById("app").style.display = "";
   document.getElementById("user-name").textContent = usuarioActual.nombre;
   if (usuarioActual.rol === "admin") {
